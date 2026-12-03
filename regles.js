@@ -30,7 +30,7 @@ const REG_DEFAULT = {
   params: {
     /* ---------------- Bail ---------------- */
     contratType: { cat:'bail', types:['tous'], label:'Version du contrat type applicable', unit:'texte',
-      note:"Décret n° 2015-587 du 29 mai 2015, modifié par le décret n° 2026-596 du 6 juillet 2026 : pour les baux signés ou renouvelés depuis le 1er octobre 2026, clause résolutoire obligatoire (loyer, charges, dépôt de garantie), mention de l'éventuelle servitude de résidence principale (loi Le Meur), téléphones portables des parties (facultatif).",
+      note:"Décret n° 2015-587 du 29 mai 2015, modifié par le décret n° 2026-596 du 6 juillet 2026 (JO n° 157 du 7 juillet 2026) : pour les baux conclus ou renouvelés depuis le 1er octobre 2026, rubrique VIII « Clause résolutoire » au texte réglementaire (loyer, charges, dépôt de garantie, effet six semaines après commandement ; cas facultatifs : assurance, troubles de voisinage, servitude de résidence principale), mention de la servitude de résidence principale le cas échéant (B du II), téléphone portable des parties (facultatif). Texte de l'appli vérifié sur le Journal officiel le 3 décembre 2026.",
       src:'https://www.legifrance.gouv.fr/loda/id/JORFTEXT000030649868',
       values:[ {du:'2015-08-01', v:'2015'}, {du:'2026-10-01', v:'2026-10'} ] },
     dureeVidePhysique: { cat:'bail', types:['vide'], label:'Durée minimale — bail vide, bailleur personne physique ou SCI familiale', unit:'mois',

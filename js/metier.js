@@ -254,7 +254,7 @@ function controlesBail(bail, bien){
   if((bail.garants||[]).some(g=>g.type==='personne') && bien.gli && !['etudiant'].includes(bail.type) && !bail.locataireApprenti)
     add('err','Vous avez une assurance loyers impayés (GLI) : vous ne pouvez pas exiger en plus une caution personne physique (sauf étudiant ou apprenti).');
   // 2026 : servitude de résidence principale
-  if(d>='2026-10-01' && !bien.servitudeRPConnue) add('warn','Indiquez si le logement est soumis à une servitude de résidence principale (mention obligatoire depuis le 1er octobre 2026, sous peine de nullité). Par défaut, le bail indique qu\'il n\'y en a pas.');
+  if(d>='2026-10-01' && !bien.servitudeRPConnue) add('warn','Vérifiez en mairie (service urbanisme) si le logement est soumis à une servitude de résidence principale prévue par le plan local d\'urbanisme : si c\'est le cas, le bail doit le mentionner (contrat type en vigueur depuis le 1er octobre 2026).');
   if(bien.regime==='copro' && !(bien.pno||{}).assureur) add('warn','Copropriété : l\'assurance propriétaire non occupant (PNO) est obligatoire.');
   if(bien.permisLouer) add('warn','Commune avec « permis de louer » : joignez l\'autorisation ou le récépissé de déclaration de mise en location.');
   if(TYPES_BAIL[bail.type]?.meuble) add('ok','Pensez à l\'inventaire du mobilier : la liste minimale d\'équipements (décret 2015-981) est proposée dans l\'état des lieux.');

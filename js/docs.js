@@ -107,11 +107,10 @@ function genBail(x){
     <tr><td>Performance énergétique (DPE)</td><td>Classe énergie <b>${esc(dpe.classe||'—')}</b>${dpe.ges?', classe climat '+esc(dpe.ges):''}${dg.dpe?' — DPE du '+fdateCourt(dg.dpe):''}</td></tr>
     <tr><td>Dépenses annuelles d'énergie estimées</td><td>${dpe.coutMin||dpe.coutMax?`Entre ${eur0(dpe.coutMin)} et ${eur0(dpe.coutMax)} par an (prix de l'énergie indexés au ${esc(dpe.anneeRef||'1er janvier de l\'année de référence du DPE')}), pour un usage standard`:'Montant indiqué dans le DPE annexé'}</td></tr>
   </table>
-  <h3>B. Destination des locaux</h3><p>${bail.usageMixte?'Usage mixte professionnel et d\'habitation.':'Usage d\'habitation exclusivement.'} Le logement constitue la résidence principale du locataire.</p>
+  <h3>B. Destination des locaux</h3><p>${bail.usageMixte?'Usage mixte professionnel et d\'habitation.':'Usage d\'habitation exclusivement.'} Le logement constitue la résidence principale du locataire.</p>${bien.servitudeRP?'<p>Servitude de résidence principale : le logement objet du présent contrat est soumis à l\'obligation prévue à l\'article L. 151-14-1 du code de l\'urbanisme ; il est à usage exclusif de résidence principale, au sens de l\'article 2 de la loi du 6 juillet 1989 susmentionnée.</p>':''}
   <h3>C. Locaux et équipements accessoires à usage privatif</h3><p>${esc(bien.annexes||'Néant')}</p>
   <h3>D. Parties et équipements communs</h3><p>${esc(bien.partiesCommunes||(bien.regime==='copro'?'Accès aux parties communes de l\'immeuble selon le règlement de copropriété':'Néant'))}</p>
   <h3>E. Équipements d'accès aux technologies de l'information et de la communication</h3><p>${esc(bien.tic||'Raccordement au réseau téléphonique / fibre selon desserte de l\'immeuble')}</p>
-  ${ver==='2026-10'?`<h3>F. Servitude de résidence principale</h3><p>${bien.servitudeRP?'Le logement est soumis à une servitude d\'usage de résidence principale instituée par le plan local d\'urbanisme (article L. 151-14-1 du code de l\'urbanisme) : il doit être occupé exclusivement à titre de résidence principale.':'Le logement n\'est pas soumis, à la connaissance du bailleur, à une servitude de résidence principale prévue par le plan local d\'urbanisme.'}</p>`:''}
 
   <h2>III. Date de prise d'effet et durée du contrat</h2>
   <p>Date de prise d'effet : <b>${fdate(bail.dateDebut)}</b>.<br>Durée du contrat : ${duree}.${ech&&!reconductible(bail)?' Terme : '+fdate(ech)+'.':''}</p>
@@ -147,21 +146,17 @@ function genBail(x){
   <p>${bail.type==='mobilite'?'Aucun dépôt de garantie ne peut être exigé (article 25-17 de la loi). ':`Dépôt de garantie : <b>${eur(bail.depot)}</b>, soit au plus ${bail.type==='vide'?'un mois':'deux mois'} de loyer hors charges. Il ne porte pas intérêt et ne peut être révisé. Il est restitué dans un délai d'un mois à compter de la remise des clés si l'état des lieux de sortie est conforme à l'état des lieux d'entrée, de deux mois dans le cas contraire, déduction faite des sommes restant dues et dûment justifiées. À défaut, le montant dû est majoré de 10 % du loyer mensuel hors charges pour chaque période mensuelle commencée en retard. `}
   ${(bail.garants||[]).length?'Garantie(s) : '+(bail.garants||[]).map(g=>g.type==='visale'?'garantie Visale (Action Logement)'+(g.visa?' — visa n° '+esc(g.visa):''):g.type==='personne'?'cautionnement de '+esc(nomPersonne(g))+' (acte séparé annexé)':esc(g.libelle||'autre garantie')).join(' ; ')+'.':''}</p>
 
-  ${multi?`<h2>VII. Clause de solidarité</h2><p>Les locataires sont tenus solidairement et indivisiblement de l'exécution des obligations du présent contrat. En cas de départ de l'un d'eux, sa solidarité (et celle de la personne qui s'est portée caution pour lui) cesse lorsqu'un nouveau colocataire figure au bail ou, à défaut, à l'expiration d'un délai de six mois après la date d'effet de son congé.</p>`:''}
+  <h2>VII. Clause de solidarité</h2>
+  ${multi?`<p>Les locataires sont tenus solidairement et indivisiblement de l'exécution des obligations du présent contrat. En cas de départ de l'un d'eux, sa solidarité (et celle de la personne qui s'est portée caution pour lui) cesse lorsqu'un nouveau colocataire figure au bail ou, à défaut, à l'expiration d'un délai de six mois après la date d'effet de son congé.</p>`:'<p>Sans objet (un seul locataire).</p>'}
 
-  <h2>${multi?'VIII':'VII'}. Clause résolutoire</h2>
-  <p>Le présent contrat sera résilié de plein droit :</p>
-  <ul>
-    <li>à défaut de paiement de tout ou partie du loyer ou des charges dûment justifiées à leur terme${bail.type==='mobilite'?'':', ou à défaut de versement du dépôt de garantie'}, <b>six semaines</b> après un commandement de payer demeuré infructueux ;</li>
-    <li>à défaut de justification d'une assurance contre les risques locatifs, un mois après un commandement demeuré infructueux ;</li>
-    <li>en cas de troubles de voisinage constatés par une décision de justice passée en force de chose jugée.</li>
-  </ul>
-  <p>Le commandement de payer reproduit les dispositions de l'article 24 de la loi du 6 juillet 1989. Le juge peut, à la demande du locataire, accorder des délais de paiement et suspendre les effets de la clause résolutoire pendant ces délais.</p>
+  <h2>VIII. Clause résolutoire</h2>
+  <p>Le contrat de location est résilié de plein droit pour défaut de paiement du loyer ou des charges aux termes convenus${bail.type==='mobilite'?'':' ou pour non versement du dépôt de garantie'}. La clause de résiliation de plein droit ne produit effet que six semaines après la date d'un commandement de payer demeuré infructueux.</p>
+  <p>Modalités de résiliation de plein droit du contrat pour des motifs autres que le défaut de paiement du loyer ou des charges${bail.type==='mobilite'?'':' ou le non versement du dépôt de garantie'} : le contrat est également résilié de plein droit pour la non-souscription d'une assurance des risques locatifs, la clause ne produisant effet qu'un mois après commandement demeuré infructueux, et pour le non-respect de l'obligation d'user paisiblement des locaux loués, résultant de troubles de voisinage constatés par une décision de justice passée en force de chose jugée${bien.servitudeRP?" ; ainsi que, le logement étant soumis à l'obligation prévue à l'article L. 151-14-1 du code de l'urbanisme, pour le non-respect de l'obligation de l'occuper exclusivement à titre de résidence principale. Dans ce dernier cas, la clause ne peut produire effet qu'à l'expiration d'un délai de mise en demeure fixé par le maire conformément au II de l'article L. 481-4 du code de l'urbanisme":''}.</p>
 
-  <h2>${multi?'IX':'VIII'}. Honoraires de location</h2>
+  <h2>IX. Honoraires de location</h2>
   <p>Le bail étant conclu sans intermédiaire, aucun honoraire n'est dû par le locataire.</p>
 
-  <h2>${multi?'X':'IX'}. Autres conditions particulières</h2>
+  <h2>X. Autres conditions particulières</h2>
   <p>${esc(bail.conditionsParticulieres||'Néant.')}</p>
   ${bail.chargesType==='provision'||bail.chargesType==='forfait'?'':''}
   <p class="small">Le locataire est tenu de s'assurer contre les risques locatifs et d'en justifier lors de la remise des clés puis chaque année. ${meuble?'':'À défaut, le bailleur peut, un mois après une mise en demeure restée sans effet, souscrire une assurance pour le compte du locataire et en récupérer le montant majoré de 10 % au plus. '}Sont réputées non écrites les clauses interdites par l'article 4 de la loi du 6 juillet 1989 (pénalités de retard, frais de relance, prélèvement automatique imposé, interdiction d'héberger ses proches, responsabilité collective, etc.).</p>
@@ -169,7 +164,7 @@ function genBail(x){
   <p class="small">Détecteur de fumée : le logement est équipé d'au moins un détecteur avertisseur autonome de fumée (DAAF) normalisé, installé par le bailleur ; ${meuble?'le bailleur en assure l\'entretien et le remplacement (location meublée)':'le locataire en assure l\'entretien et le remplacement des piles'} (articles R. 142-1 et suivants du code de la construction et de l'habitation).</p>
   <p class="small">Données personnelles : les informations recueillies pour la conclusion et la gestion du bail sont utilisées par le bailleur pour l'exécution du contrat et le respect de ses obligations légales (quittances, déclarations fiscales). Elles sont conservées pendant la durée du bail puis le temps des prescriptions légales (trois ans, six ans pour les pièces comptables). Le locataire dispose d'un droit d'accès, de rectification et d'effacement auprès du bailleur, et peut saisir la CNIL.</p>
 
-  <h2>${multi?'XI':'X'}. Annexes</h2>
+  <h2>XI. Annexes</h2>
   <ul>${annexes.map(a=>'<li>'+esc(a)+'</li>').join('')}</ul>
 
   <p>Fait à ${esc(villeSignature(x))}, le ${fdate(bail.dateSignature||todayISO())}, en ${locs.length+1} exemplaires originaux, dont un remis à chaque partie qui le reconnaît.</p>

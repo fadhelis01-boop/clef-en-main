@@ -123,6 +123,14 @@ t('Export agenda : échéances et rappel mensuel', R_("(()=>{ let txt=''; const 
 R_(`byId('biens','bi_p').parcours={annonce:true, candidats:true, decence:true}; byId('baux','ba_p').statut='preavis'; byId('baux','ba_p').fin={date:'2026-09-20'}; cycleDeVie();`);
 t('Relocation : étapes du locataire précédent remises à zéro', R_("(p=>[!!p.annonce, !!p.candidats, !!p.decence])(byId('biens','bi_p').parcours)"), [false, false, true]);
 t('Relocation : titre du parcours', R_("/Relouer ce logement/.test(parcoursHtml(byId('biens','bi_p')))"), true);
+// contrat type au texte du décret n° 2026-596 (JO du 7 juillet 2026)
+const bailTxt=()=>R_("genBail(ctxBail('ba1')).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ')");
+t('Clause résolutoire au texte officiel', bailTxt().includes("Le contrat de location est résilié de plein droit pour défaut de paiement du loyer ou des charges aux termes convenus ou pour non versement du dépôt de garantie. La clause de résiliation de plein droit ne produit effet que six semaines après la date d'un commandement de payer demeuré infructueux."), true);
+t('Rubriques numérotées comme le modèle officiel', /VIII\. Clause résolutoire.*IX\. Honoraires.*X\. Autres conditions.*XI\. Annexes/.test(bailTxt()), true);
+t('Servitude absente si le logement n\'y est pas soumis', /Servitude de résidence principale/.test(bailTxt()), false);
+R_(`byId('biens','bi1').servitudeRP=true;`);
+t('Servitude mentionnée au texte officiel si le logement y est soumis', bailTxt().includes("il est à usage exclusif de résidence principale, au sens de l'article 2 de la loi du 6 juillet 1989 susmentionnée") && /mise en demeure fixé par le maire/.test(bailTxt()), true);
+R_(`byId('biens','bi1').servitudeRP=false;`);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];
