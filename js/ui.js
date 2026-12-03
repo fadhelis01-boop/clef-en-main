@@ -258,7 +258,8 @@ function toastAction(msg, label, fn){
 function openPaiement(bailId, payId){
   if(!bailId) return pickBail(id=>openPaiement(id));
   const b=byId('baux',bailId); const p=payId?byId('paiements',payId):null; const c=compteLocatif(b);
-  const def = p ? p.montant : (c.solde>0 ? c.solde : totalMensuel(b));
+  const prochaine = c.lignes.filter(l=>l.montant>0 && l.reste>0.005).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  const def = p ? p.montant : (c.solde>0 ? c.solde : prochaine ? prochaine.reste : totalMensuel(b));
   openModal({title:p?'Modifier le paiement':'Encaisser un paiement', body:`<p class="muted">${esc(nomsLocataires(b))} — solde actuel : ${c.solde>0?eur(c.solde)+' dus':'à jour'}</p>`+formHtml([
     {n:'montant', l:'Montant reçu (€)', t:'number', v:def, req:true, col:2}, {n:'date', l:'Date de réception', t:'date', v:p?p.date:todayISO(), req:true, col:2},
     {n:'mode', l:'Mode', t:'select', v:p?p.mode:(b.modePaiement||'virement'), o:[['virement','Virement'],['prélèvement','Prélèvement'],['chèque','Chèque'],['espèces','Espèces'],['autre','Autre']], col:2},

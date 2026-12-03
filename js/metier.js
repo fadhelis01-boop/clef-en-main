@@ -197,6 +197,24 @@ function classeInterdite(classe, dateISO, bien){
   if(min==='G+') return classe==='G' ? 'warn' : false;
   return CLASSES.indexOf(classe) > CLASSES.indexOf(min) ? 'err' : false;
 }
+// Repère, dans un texte libre, les clauses que la loi déclare nulles (art. 4 de la loi du 6 juillet 1989, art. 10 de la loi du 9 juillet 1970).
+const CLAUSES_INTERDITES=[
+  [/p[ée]nalit[ée]s?|amendes?|indemnit[ée]s? (de|pour) retard|majoration (de|pour) retard/i, 'les pénalités et amendes pour retard de paiement ou manquement sont interdites (art. 4 i de la loi de 1989).'],
+  [/frais (de|d')\s*(relance|rappel|quittance|envoi|dossier|recouvrement)/i, 'aucun frais de relance, de quittance ou d\'envoi ne peut être facturé au locataire (art. 4 p).'],
+  [/(animaux|animal)\s+(sont\s+|est\s+)?(interdits?|prohib[ée]s?|refus[ée]s?|non (admis|autoris[ée]s?|accept[ée]s?))|(interdiction|interdit|pas|aucun)\s+(de |d')?(d')?\s*(avoir |détenir |posséder )?(des |d')?\s*(animaux|animal|chiens?|chats?)/i, 'interdire la détention d\'un animal familier est nul (art. 10 de la loi du 9 juillet 1970), sauf les chiens d\'attaque.'],
+  [/pr[ée]l[èe]vement[^.]{0,40}(obligatoire|impos[ée]|exig[ée])|pr[ée]lev[ée][^.]{0,30}salaire/i, 'le paiement par prélèvement automatique ou sur le salaire ne peut pas être imposé (art. 4 c et h).'],
+  [/visites?[^.]{0,60}(dimanches?|week-?end|jours? f[ée]ri[ée]s?)|(à tout moment|sans (son |l')?(accord|pr[ée]venir))[^.]{0,40}(acc[èe]s|visite|entrer)|(acc[èe]s|visite|entrer)[^.]{0,40}(à tout moment|sans (son |l')?(accord|pr[ée]venir))/i, 'les visites ne peuvent avoir lieu ni les dimanches et jours fériés, ni plus de deux heures les jours ouvrables (art. 4 a).'],
+  [/(interdit|interdiction|pas le droit|ne peut pas|ne pourra pas)[^.]{0,30}h[ée]berger/i, 'le locataire a le droit d\'héberger ses proches ; une interdiction serait nulle.'],
+  [/responsabilit[ée] collective|solidairement responsables?[^.]{0,40}(d[ée]gradations|parties communes)/i, 'la responsabilité collective des locataires pour les dégradations des parties communes est interdite (art. 4 j).'],
+  [/assur[^.]{0,40}(choisie|d[ée]sign[ée]e|impos[ée]e) par le bailleur|aupr[èe]s de l'assureur (du|choisi par le) bailleur/i, 'le bailleur ne peut pas imposer la compagnie d\'assurance du locataire (art. 4 b).'],
+  [/activit[ée]s? (politiques?|syndicales?|associatives?|confessionnelles?)/i, 'interdire une activité politique, syndicale, associative ou confessionnelle est nul (art. 4 n).'],
+  [/(retenue|d[ée]duction)[^.]{0,30}forfaitaire|forfait[^.]{0,30}(nettoyage|remise en [ée]tat|d[ée]gradations?)/i, 'aucune retenue forfaitaire sur le dépôt de garantie : seules les dégradations justifiées par l\'état des lieux et des devis ou factures peuvent être retenues.']
+];
+function clausesInterdites(texte){
+  const t=String(texte||''); if(!t.trim()) return [];
+  const out=[]; CLAUSES_INTERDITES.forEach(([re,msg])=>{ const m=t.match(re); if(m) out.push({m:m[0].trim(), t:msg.charAt(0).toUpperCase()+msg.slice(1)}); });
+  return out;
+}
 function controlesBail(bail, bien){
   const out=[]; const add=(lv,t)=>out.push({lv,t});
   const d=bail.dateDebut||todayISO(); const cl=dpeClasse(bien);
@@ -253,6 +271,8 @@ function controlesBail(bail, bien){
   // garants
   if((bail.garants||[]).some(g=>g.type==='personne') && bien.gli && !['etudiant'].includes(bail.type) && !bail.locataireApprenti)
     add('err','Vous avez une assurance loyers impayés (GLI) : vous ne pouvez pas exiger en plus une caution personne physique (sauf étudiant ou apprenti).');
+  // clauses interdites dans les conditions particulières
+  clausesInterdites(bail.conditionsParticulieres).forEach(c=>add('err',`Conditions particulières : « ${c.m} » — ${c.t} Retirez cette clause (étape « Dernières précisions »).`));
   // 2026 : servitude de résidence principale
   if(d>='2026-10-01' && !bien.servitudeRPConnue) add('warn','Vérifiez en mairie (service urbanisme) si le logement est soumis à une servitude de résidence principale prévue par le plan local d\'urbanisme : si c\'est le cas, le bail doit le mentionner (contrat type en vigueur depuis le 1er octobre 2026).');
   if(bien.regime==='copro' && !(bien.pno||{}).assureur) add('warn','Copropriété : l\'assurance propriétaire non occupant (PNO) est obligatoire.');

@@ -134,6 +134,14 @@ t('Servitude absente si le logement n\'y est pas soumis', /Servitude de résiden
 R_(`byId('biens','bi1').servitudeRP=true;`);
 t('Servitude mentionnée au texte officiel si le logement y est soumis', bailTxt().includes("il est à usage exclusif de résidence principale, au sens de l'article 2 de la loi du 6 juillet 1989 susmentionnée") && /mise en demeure fixé par le maire/.test(bailTxt()), true);
 R_(`byId('biens','bi1').servitudeRP=false;`);
+// clauses interdites, dates, signatures
+t('Clauses interdites repérées', R_("clausesInterdites('Animaux interdits. Pénalité de 10 € par jour de retard. Pas d\\'animaux. Visites possibles le dimanche.').length"), 3);
+t('Texte sans clause interdite', R_("clausesInterdites('Le locataire entretient le jardin. Les chiens d\\'attaque de 1re catégorie sont exclus.').length"), 0);
+t('Contrôle du bail : clause interdite bloquante', R_("(()=>{ const b=Object.assign({}, byId('baux','ba1'), {conditionsParticulieres:'Pénalité de 5 € par jour de retard'}); return controlesBail(b, byId('biens','bi1')).some(c=>c.lv==='err' && /Conditions particulières/.test(c.t)); })()"), true);
+t('Date au premier du mois : 1er', R_("fdate('2026-10-01')"), '1er octobre 2026');
+t('Bail : nom du bailleur sous sa signature', /Le bailleur<br>/.test(R_("DOCS.contrat_bail.gen(ctxBail('ba1'), {})")), true);
+t('Montants en toutes lettres', R_("[29520, 80000, 71, 91, 181, 200, 1001, 2000000, 760.5].map(eurosEnLettres)"), ['vingt-neuf mille cinq cent vingt euros','quatre-vingt mille euros','soixante et onze euros','quatre-vingt-onze euros','cent quatre-vingt-un euros','deux cents euros','mille un euros','deux millions d\'euros','sept cent soixante euros et cinquante centimes']);
+t('Acte de caution : mention de l\'article 2297', R_("(h=>/Je m'engage en qualité de caution/.test(h) && /vingt mille euros/.test(h) && /divise ses poursuites/.test(h) && !/ELAN/.test(h))(genCaution(ctxBail('ba1'), {garant:0, plafond:20000, duree:'determinee', dateFin:'2029-03-10'}))"), true);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];

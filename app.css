@@ -234,6 +234,7 @@ label.btn input[hidden]{display:none}
 .docsheet h1{font-size:19px;margin:0 0 6px;font-family:Georgia,serif} .docsheet h1 small{font-size:13px;font-weight:normal;display:block;margin-top:4px}
 .docsheet h2{font-size:14px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px;break-after:avoid;page-break-after:avoid}
 .docsheet h3{font-size:13px;margin:12px 0 4px;font-family:Georgia,serif}
+.docsheet .cadre{border:1.5px solid #444;padding:10px 14px;margin:8px 0 14px;font-style:italic}
 .docsheet p{margin:6px 0} .docsheet ul{margin:6px 0;padding-left:20px}
 .docsheet .center{text-align:center} .docsheet .small{font-size:10.5px;color:#444}
 .docsheet table{width:100%;border-collapse:collapse;margin:8px 0;break-inside:auto}

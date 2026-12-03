@@ -105,7 +105,7 @@ function genBail(x){
     <tr><td>Production de chauffage</td><td>${esc(bien.chauffage==='collectif'?'Collective':'Individuelle')}${bien.chauffageDetail?' — '+esc(bien.chauffageDetail):''}${bien.chauffage==='collectif'?' (répartition : '+esc(bien.repartitionChauffage||'selon tantièmes')+')':''}</td></tr>
     <tr><td>Production d'eau chaude sanitaire</td><td>${esc(bien.eauChaude==='collectif'?'Collective':'Individuelle')}</td></tr>
     <tr><td>Performance énergétique (DPE)</td><td>Classe énergie <b>${esc(dpe.classe||'—')}</b>${dpe.ges?', classe climat '+esc(dpe.ges):''}${dg.dpe?' — DPE du '+fdateCourt(dg.dpe):''}</td></tr>
-    <tr><td>Dépenses annuelles d'énergie estimées</td><td>${dpe.coutMin||dpe.coutMax?`Entre ${eur0(dpe.coutMin)} et ${eur0(dpe.coutMax)} par an (prix de l'énergie indexés au ${esc(dpe.anneeRef||'1er janvier de l\'année de référence du DPE')}), pour un usage standard`:'Montant indiqué dans le DPE annexé'}</td></tr>
+    <tr><td>Dépenses annuelles d'énergie estimées</td><td>${dpe.coutMin||dpe.coutMax?`Entre ${eur0(dpe.coutMin)} et ${eur0(dpe.coutMax)} par an (prix de l'énergie indexés au ${/^\d{4}$/.test(String(dpe.anneeRef||'').trim())?'1er janvier '+String(dpe.anneeRef).trim():esc(dpe.anneeRef||'1er janvier de l\'année de référence du DPE')}), pour un usage standard`:'Montant indiqué dans le DPE annexé'}</td></tr>
   </table>
   <h3>B. Destination des locaux</h3><p>${bail.usageMixte?'Usage mixte professionnel et d\'habitation.':'Usage d\'habitation exclusivement.'} Le logement constitue la résidence principale du locataire.</p>${bien.servitudeRP?'<p>Servitude de résidence principale : le logement objet du présent contrat est soumis à l\'obligation prévue à l\'article L. 151-14-1 du code de l\'urbanisme ; il est à usage exclusif de résidence principale, au sens de l\'article 2 de la loi du 6 juillet 1989 susmentionnée.</p>':''}
   <h3>C. Locaux et équipements accessoires à usage privatif</h3><p>${esc(bien.annexes||'Néant')}</p>
@@ -115,7 +115,7 @@ function genBail(x){
   <h2>III. Date de prise d'effet et durée du contrat</h2>
   <p>Date de prise d'effet : <b>${fdate(bail.dateDebut)}</b>.<br>Durée du contrat : ${duree}.${ech&&!reconductible(bail)?' Terme : '+fdate(ech)+'.':''}</p>
   ${bail.type==='mobilite'?`<p>Le locataire justifie, à la date de prise d'effet, être <b>${esc(bail.motifMobilite)}</b> (article 25-12 de la loi du 6 juillet 1989). Le bail mobilité ne peut être ni renouvelé ni reconduit ; sa durée peut être modifiée une fois par avenant sans que la durée totale excède dix mois. Si, au terme, les parties concluent un nouveau bail portant sur le même logement, ce nouveau bail est soumis au titre Ier bis.</p>`:''}
-  <p>Le locataire peut mettre fin au bail à tout moment, après avoir donné congé, avec un préavis de ${bail.type==='vide'?`trois mois, réduit à un mois${bien.zoneTendue?' (le logement étant situé en zone tendue)':''} dans les cas prévus à l'article 15 de la loi`:'un mois'}. ${reconductible(bail)?`Le bailleur peut donner congé pour la fin du bail, avec un préavis de ${bail.type==='vide'?'six':'trois'} mois, uniquement pour reprendre le logement, le vendre${bail.type==='meuble'?'':' (avec droit de préemption du locataire)'} ou pour un motif légitime et sérieux.`:''}</p>
+  <p>Le locataire peut mettre fin au bail à tout moment, après avoir donné congé, avec un préavis ${bail.type==='vide'?(bien.zoneTendue?'d\'un mois, le logement étant situé en zone tendue (article 15 de la loi)':'de trois mois, réduit à un mois dans les cas prévus à l\'article 15 de la loi (mutation, perte d\'emploi, raisons de santé, RSA ou AAH, logement social…)'):'d\'un mois'}. ${reconductible(bail)?`Le bailleur peut donner congé pour la fin du bail, avec un préavis de ${bail.type==='vide'?'six':'trois'} mois, uniquement pour reprendre le logement, le vendre${bail.type==='meuble'?'':' (avec droit de préemption du locataire)'} ou pour un motif légitime et sérieux.`:''}</p>
 
   <h2>IV. Conditions financières</h2>
   <h3>A. Loyer</h3>
@@ -169,14 +169,41 @@ function genBail(x){
 
   <p>Fait à ${esc(villeSignature(x))}, le ${fdate(bail.dateSignature||todayISO())}, en ${locs.length+1} exemplaires originaux, dont un remis à chaque partie qui le reconnaît.</p>
   <div class="sigrow multi">
-    ${(bl.type==='indivision' && (bl.indivisaires||'').trim() ? bl.indivisaires.split('\n').map(s=>s.trim()).filter(Boolean) : ['Le bailleur']).map(n=>`<div class="sigbox">${esc(n)}<div class="line">Signature précédée de « Lu et approuvé »</div></div>`).join('')}
-    ${locs.map(l=>`<div class="sigbox">${esc(nomPersonne(l))}<div class="line">Signature précédée de « Lu et approuvé »</div></div>`).join('')}
+    ${(bl.type==='indivision' && (bl.indivisaires||'').trim() ? bl.indivisaires.split('\n').map(s=>s.trim()).filter(Boolean) : ['Le bailleur\n'+nomBailleur(bl)]).map(n=>`<div class="sigbox">${esc(n).replace('\n','<br>')}<div class="line">Signature précédée de « Lu et approuvé »</div></div>`).join('')}
+    ${locs.map(l=>`<div class="sigbox">Le locataire<br>${esc(nomPersonne(l))}<div class="line">Signature précédée de « Lu et approuvé »</div></div>`).join('')}
   </div>
   <div class="legal">Chaque page doit être paraphée par toutes les parties. Ce contrat reprend la structure et les mentions du contrat type réglementaire ; la rédaction officielle du modèle est consultable sur Légifrance (décret n° 2015-587 et ses annexes). En cas de doute, l'ADIL de votre département vous conseille gratuitement.</div>
   </div>`;
 }
 
 /* ---- Acte de cautionnement (article 22-1 de la loi du 6 juillet 1989) ---- */
+// Montant en toutes lettres (orthographe traditionnelle), exigé par l'article 2297 du Code civil.
+function nombreEnLettres(n){
+  n=Math.floor(Math.abs(num(n)));
+  const U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize'];
+  const D={2:'vingt',3:'trente',4:'quarante',5:'cinquante',6:'soixante'};
+  const sous100=(k,fin)=>{ if(k<17) return U[k]; if(k<20) return 'dix-'+U[k-10];
+    const d=Math.floor(k/10), u=k%10;
+    if(d===7||d===9){ const base=d===7?'soixante':'quatre-vingt'; const r=k-(d===7?60:80); return base+(r===11&&d===7?' et ':'-')+sous100(r); }
+    if(d===8) return u?'quatre-vingt-'+U[u]:'quatre-vingt'+(fin?'s':'');
+    return D[d]+(u===0?'':u===1?' et un':'-'+U[u]); };
+  const sous1000=(k,fin)=>{ const c=Math.floor(k/100), r=k%100; let s='';
+    if(c) s=(c>1?U[c]+' ':'')+'cent'+(c>1&&!r&&fin?'s':'');
+    if(r) s+=(s?' ':'')+sous100(r,fin);
+    return s; };
+  if(n===0) return 'zéro';
+  const parts=[]; const mi=Math.floor(n/1e6), th=Math.floor(n%1e6/1000), r=n%1000;
+  if(mi) parts.push(sous1000(mi,true)+' million'+(mi>1?'s':''));
+  if(th) parts.push(th===1?'mille':sous1000(th,false)+' mille');
+  if(r) parts.push(sous1000(r,true));
+  return parts.join(' ');
+}
+function eurosEnLettres(v){
+  const t=Math.round(num(v)*100), e=Math.floor(t/100), c=t%100;
+  let s=nombreEnLettres(e)+(e%1e6===0&&e>0?' d\'euros':' euro'+(e>1?'s':''));
+  if(c) s+=' et '+nombreEnLettres(c)+' centime'+(c>1?'s':'');
+  return s;
+}
 function genCaution(x, d){
   const g=(x.garants||[])[num(d.garant)||0] || {};
   const {bail}=x; const loyer=num(bail.loyerHC), ch=num(bail.charges);
@@ -188,7 +215,7 @@ function genCaution(x, d){
   <p><b>Le(s) locataire(s) garanti(s) :</b> ${esc(nomsLocataires(bail))}.</p>
   <p><b>Le bail :</b> logement situé ${esc(adresseBien(x.bien))}, bail ${esc(TYPES_BAIL[bail.type].l.toLowerCase())} prenant effet le ${fdate(bail.dateDebut)}${bail.dateSignature?', signé le '+fdate(bail.dateSignature):''}.</p>
   <h2>Engagement</h2>
-  <p>Je soussigné(e) ${esc(nomPersonne(g))} déclare me porter caution ${d.solidaire!==false?'solidaire, en renonçant au bénéfice de discussion,':''} pour le paiement du loyer, des charges, des réparations locatives et, le cas échéant, des indemnités d'occupation, frais de procédure et intérêts dus par le locataire au titre du bail désigné ci-dessus.</p>
+  <p>Je soussigné(e) ${esc(nomPersonne(g))} déclare me porter caution ${d.solidaire!==false?'solidaire, en renonçant aux bénéfices de discussion et de division,':''} pour le paiement du loyer, des charges, des réparations locatives et, le cas échéant, des indemnités d'occupation, frais de procédure et intérêts dus par le locataire au titre du bail désigné ci-dessus.</p>
   <table>
     <tr><td>Montant du loyer mensuel à la signature</td><td class="num">${eur(loyer)}</td></tr>
     <tr><td>Charges mensuelles</td><td class="num">${eur(ch)}</td></tr>
@@ -199,10 +226,12 @@ function genCaution(x, d){
   <p>Je reconnais avoir parfaitement connaissance de la nature et de l'étendue de mon engagement, et avoir reçu un exemplaire du contrat de location.</p>
   <h2>Reproduction de l'avant-dernier alinéa de l'article 22-1 de la loi du 6 juillet 1989</h2>
   <p class="small">« Lorsque le cautionnement d'obligations résultant d'un contrat de location conclu en application du présent titre ne comporte aucune indication de durée ou lorsque la durée du cautionnement est stipulée indéterminée, la caution peut le résilier unilatéralement. La résiliation prend effet au terme du contrat de location, qu'il s'agisse du contrat initial ou d'un contrat reconduit ou renouvelé, au cours duquel le bailleur reçoit notification de la résiliation. »</p>
-  <p class="small">La personne qui se porte caution fait précéder sa signature de sa main de la mention de l'engagement ci-dessus (montant maximal et durée). Depuis la loi ELAN du 23 novembre 2018, la mention manuscrite n'est plus exigée à peine de nullité, mais elle reste recommandée comme preuve du consentement éclairé.</p>
+  <h2>Mention à recopier par la caution elle-même</h2>
+  <p class="small">Article 2297 du Code civil et article 22-1 de la loi du 6 juillet 1989 : <b>à peine de nullité du cautionnement</b>, la caution écrit elle-même la mention ci-dessous (à la main, ou par une signature électronique qui garantit qu'elle en est l'auteur), avec le montant en chiffres et en toutes lettres. Le bailleur lui remet un exemplaire du bail.</p>
+  <p class="cadre">« Je m'engage en qualité de caution à payer au bailleur, ${esc(nomBailleur(x.bl))}, ce que lui doit ${esc(nomsLocataires(bail))} en cas de défaillance de sa part, dans la limite de la somme de ${eurosEnLettres(d.plafond)} (${eur(d.plafond)}) couvrant le paiement du principal et des accessoires, ${indet?'pour une durée indéterminée':'jusqu\'au '+fdate(d.dateFin)}.${d.solidaire!==false?' Je reconnais ne pouvoir exiger du bailleur qu\'il poursuive d\'abord le locataire ou qu\'il divise ses poursuites entre les cautions.':''} »</p>
   ${x.bien.gli?'<p class="small"><b>Rappel :</b> un bailleur assuré contre les loyers impayés ne peut exiger de caution, sauf si le locataire est étudiant ou apprenti.</p>':''}
   <p>Fait à ${esc(villeSignature(x))}, le ${fdate(d.date||todayISO())}, en deux exemplaires.</p>
-  <div class="sigrow"><div class="sigbox">La caution<div class="line">Mention « Bon pour caution ${d.solidaire!==false?'solidaire ':''}à hauteur de ${eur(d.plafond)} ${indet?'pour une durée indéterminée':'jusqu\'au '+fdate(d.dateFin)} » puis signature</div></div><div class="sigbox">Le bailleur<div class="line">Signature</div></div></div>
+  <div class="sigrow"><div class="sigbox">La caution<div class="line">Mention ci-dessus recopiée de sa main, puis signature</div></div><div class="sigbox">Le bailleur<div class="line">Signature</div></div></div>
   </div>`;
 }
 
@@ -304,7 +333,7 @@ const DOCS = {
       {n:'duree', l:'Durée', t:'select', v:'determinee', o:[['determinee','Durée déterminée'],['indeterminee','Durée indéterminée (résiliable par la caution)']], col:2},
       {n:'dateFin', l:'Fin de l\'engagement (si durée déterminée)', t:'date', v:addMonths(x.bail.dateDebut||todayISO(), 36+ (x.bail.type==='vide'?36:0)), h:'Couvrir au moins le bail initial et un renouvellement.'} ],
     gen:genCaution,
-    mail:x=>({o:'Acte de cautionnement — location '+adresseBien(x.bien,true), c:`Bonjour,\n\nVous avez accepté de vous porter caution pour ${nomsLocataires(x.bail)}. Vous trouverez ci-joint l'acte de cautionnement ainsi que le contrat de location.\n\nMerci de compléter la mention indiquée, de signer et de me retourner un exemplaire.\n\nBien cordialement,\n${nomBailleur(x.bl)}`}) },
+    mail:x=>({o:'Acte de cautionnement — location '+adresseBien(x.bien,true), c:`Bonjour,\n\nVous avez accepté de vous porter caution pour ${nomsLocataires(x.bail)}. Vous trouverez ci-joint l'acte de cautionnement ainsi que le contrat de location.\n\nMerci de recopier vous-même, à la main, la mention encadrée (elle est obligatoire pour que votre engagement soit valable), de signer et de me retourner un exemplaire.\n\nBien cordialement,\n${nomBailleur(x.bl)}`}) },
   remise_annexes: { l:'Récépissé de remise des annexes', g:'entree', ic:'🗂️', envoi:'main', d:'Preuve que le locataire a reçu diagnostics, notice et clés.',
     f:(x)=>[ {n:'date', l:'Date', t:'date', v:x.bail.dateDebut||todayISO(), col:2}, {n:'cles', l:'Clés remises', t:'text', v:'2 clés de la porte d\'entrée, 1 badge, 1 clé de boîte aux lettres', col:2},
       {n:'items', l:'Documents remis (un par ligne)', t:'textarea', rows:7, v:['Contrat de location','Notice d\'information ('+(R('noticeInformation', x.bail.dateSignature||x.bail.dateDebut||todayISO())||'arrêté du 29 mai 2015')+')','Diagnostic de performance énergétique (DPE)','État des risques et pollutions (ERP)','Constat de risque d\'exposition au plomb (si avant 1949)','États des installations électricité / gaz (si plus de 15 ans)','État des lieux d\'entrée'+(estMeuble(x.bail)?' et inventaire':''),(x.bien.regime==='copro'?'Extraits du règlement de copropriété':'')].filter(Boolean).join('\n')} ],
