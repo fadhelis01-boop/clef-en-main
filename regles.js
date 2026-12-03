@@ -160,7 +160,7 @@ const REG_DEFAULT = {
       note:'CSG 10,6 %, CRDS 0,5 %, prélèvement de solidarité 7,5 % (hausse de la CSG sur les revenus du patrimoine, LFSS 2026), sauf si les bénéfices supportent déjà des cotisations sociales (URSSAF). Date d\'effet retenue : revenus 2025 (page impots.gouv.fr des non-résidents) — à confirmer.',
       src:'https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux', values:[ {du:'2018-01-01', v:17.2}, {du:'2025-01-01', v:18.6} ] },
     noticeInformation: { cat:'bail', types:['vide','meuble','etudiant'], label:'Notice d\'information à annexer au bail', unit:'texte',
-      note:'Nouvelle notice pour les baux conclus ou renouvelés à compter du 18 octobre 2026 (arrêté du 9 octobre 2026, JO du 17 octobre 2026). Les baux antérieurs gardent l\'ancienne notice.',
+      note:'Nouvelle notice pour les baux conclus ou renouvelés à compter du 18 octobre 2026 (arrêté du 9 octobre 2026, NOR VLOL2619452A, JORF n° 0243 du 17 octobre 2026, art. 2 : contrats conclus ou renouvelés à compter de son entrée en vigueur). Les baux antérieurs gardent l\'ancienne notice. Vérifié sur Légifrance le 3 décembre 2026.',
       src:'https://www.legifrance.gouv.fr/loda/id/JORFTEXT000054992497/',
       values:[ {du:'2015-08-01', v:'arrêté du 29 mai 2015, JO du 31 mai 2015'}, {du:'2026-10-18', v:'arrêté du 29 mai 2015 modifié par l\'arrêté du 9 octobre 2026, JO du 17 octobre 2026'} ] },
     seuilLMP: { cat:'fiscal', types:['meuble','etudiant','mobilite'], label:'Seuil de recettes meublées au-delà duquel on peut devenir loueur professionnel (LMP)', unit:'€',
