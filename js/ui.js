@@ -435,7 +435,7 @@ function scrBilan(m){
         <p><b>Micro-BIC</b> (recettes ≤ ${eur0(sim.meuble.plafond)}) : abattement de ${sim.meuble.abattement} %. ${sim.meuble.micro!==null?`Revenu imposable : <b>${eur(sim.meuble.micro)}</b> — recettes à déclarer sur la 2042-C-PRO (case 5ND) : <b>${eur0(sim.meuble.loyers)}</b>.`:'<span class="neg">Plafond dépassé : régime réel.</span>'}</p>
         <p><b>Régime réel</b> : recettes − charges = ${eur(sim.meuble.reelAvantAmort)} <i>avant amortissements</i> (le bien et le mobilier s'amortissent : le résultat est souvent nul). Liasse 2031 : un expert-comptable ou un logiciel spécialisé est recommandé.</p>
         ${sim.meuble.lmp?'<p class="neg">Recettes > '+eur0(R('seuilLMP'))+' : vérifiez si vous devenez loueur professionnel (LMP).</p>':''}
-        <p class="hint">Obligations du loueur meublé : immatriculation (numéro SIRET via le guichet unique de l'INPI) dans les 15 jours du début de l'activité, CFE chaque année (exonération sous ${eur0(R('cfeExoneration'))} de recettes).</p></div>`:''}
+        <p class="hint">Obligations du loueur meublé : immatriculation (numéro SIRET via le guichet unique de l'INPI) dans les 15 jours du début de l'activité, CFE chaque année (exonération sous ${eur0(R('cfeExoneration'))} de recettes). Prélèvements sociaux : ${String(R('prelevementsSociauxMeuble')).replace('.',',')} %.</p></div>`:''}
     </div>
     ${chargesBilanHtml(an)}
     <div class="btnrow"><button class="btn btn-ghost" onclick="exportCSV('${an}')">📥 Exporter pour le comptable (tableur)</button><button class="btn btn-ghost" onclick="printBilan('${an}')">🖨️ Imprimer le bilan</button><button class="btn btn-ghost" onclick="printEtatLocatif()">🏦 État locatif (banque, notaire, acheteur)</button></div>

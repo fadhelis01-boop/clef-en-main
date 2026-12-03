@@ -70,7 +70,7 @@ function genBail(x){
   const enc=bien.encadrement||{};
   const annexes=[
     'Dossier de diagnostic technique : DPE'+(dg.crep||num(bien.anneeConstruction)&&num(bien.anneeConstruction)<1949?', constat de risque d\'exposition au plomb':'')+(dg.elec?', état de l\'installation électrique':'')+(dg.gaz?', état de l\'installation de gaz':'')+', état des risques et pollutions'+(dg.bruit?', diagnostic bruit':''),
-    'Notice d\'information relative aux droits et obligations des locataires et des bailleurs (arrêté du 29 mai 2015, JO du 31 mai 2015)',
+    'Notice d\'information relative aux droits et obligations des locataires et des bailleurs ('+(R('noticeInformation', bail.dateSignature||bail.dateDebut||todayISO())||'arrêté du 29 mai 2015, JO du 31 mai 2015')+')',
     'État des lieux d\'entrée'+(meuble?' et inventaire détaillé du mobilier':''),
     bien.regime==='copro'?'Extraits du règlement de copropriété concernant la destination de l\'immeuble, la jouissance et l\'usage des parties privatives et communes, et la quote-part des charges':null,
     (bail.garants||[]).some(g=>g.type==='personne')?'Acte(s) de cautionnement':null,

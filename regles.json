@@ -340,8 +340,8 @@
    ],
    "label": "Territoires appliquant l'encadrement des loyers (loyer de référence majoré)",
    "unit": "liste",
-   "note": "Expérimentation prolongée jusqu'en 2027 (à vérifier). Les loyers de référence sont publiés par arrêté préfectoral : consultez le simulateur de votre ville.",
-   "src": "https://www.service-public.fr/particuliers/vosdroits/F1314",
+   "note": "Expérimentation prolongée jusqu'au 24 novembre 2028 à périmètre constant (loi n° 2026-1072 du 21 novembre 2026, JO du 22 novembre 2026) ; une commune peut demander à en sortir. Le locataire peut contester le complément de loyer devant la commission de conciliation dans un délai d'un an à compter de la signature du bail (au lieu de trois mois). Les loyers de référence sont publiés par arrêté préfectoral : consultez le simulateur de votre ville.",
+   "src": "https://www.anil.org/documentation-experte/analyses-juridiques-jurisprudence/analyses-juridiques-accueil/analyses-juridiques-2026/loi-pour-retrouver-la-confiance-et-lequilibre-dans-les-rapports-locatifs/",
    "values": [
     {
      "du": "2026-01-01",
@@ -877,8 +877,8 @@
    ],
    "label": "Micro-BIC location meublée longue durée : plafond de recettes",
    "unit": "€",
-   "note": "77 700 € jusqu'aux revenus 2025 ; 83 600 € annoncé pour les revenus 2026 (revalorisation triennale) — à confirmer par le BOFiP.",
-   "src": "https://www.impots.gouv.fr/particulier/questions/comment-declarer-les-revenus-dune-location-meublee",
+   "note": "77 700 € jusqu'aux revenus 2025 ; 83 600 € pour les revenus 2026, 2027 et 2028 (BOFiP, BOI-BAREME-000044 du 19 août 2026). Les meublés de tourisme non classés restent à 15 000 € avec un abattement de 30 %.",
+   "src": "https://bofip.impots.gouv.fr/bofip/14069-PGP.html/identifiant=BOI-BAREME-000044-20260819",
    "values": [
     {
      "du": "2023-01-01",
@@ -938,15 +938,60 @@
   "prelevementsSociaux": {
    "cat": "fiscal",
    "types": [
-    "tous"
+    "vide"
    ],
-   "label": "Prélèvements sociaux sur les revenus fonciers",
+   "label": "Prélèvements sociaux sur les revenus fonciers (location nue)",
    "unit": "%",
-   "note": "Pour la location meublée non professionnelle, vérifier le taux applicable aux revenus 2026 (LFSS 2026).",
+   "note": "CSG 9,2 %, CRDS 0,5 %, prélèvement de solidarité 7,5 %. Les revenus fonciers ne sont pas concernés par la hausse de la CSG sur les revenus du patrimoine.",
+   "src": "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux",
    "values": [
     {
      "du": "2018-01-01",
      "v": 17.2
+    }
+   ]
+  },
+  "prelevementsSociauxMeuble": {
+   "cat": "fiscal",
+   "types": [
+    "meuble",
+    "etudiant",
+    "mobilite"
+   ],
+   "label": "Prélèvements sociaux sur les revenus de location meublée non professionnelle (LMNP)",
+   "unit": "%",
+   "note": "CSG 10,6 %, CRDS 0,5 %, prélèvement de solidarité 7,5 % (hausse de la CSG sur les revenus du patrimoine, LFSS 2026), sauf si les bénéfices supportent déjà des cotisations sociales (URSSAF). Date d'effet retenue : revenus 2025 (page impots.gouv.fr des non-résidents) — à confirmer.",
+   "src": "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux",
+   "values": [
+    {
+     "du": "2018-01-01",
+     "v": 17.2
+    },
+    {
+     "du": "2025-01-01",
+     "v": 18.6
+    }
+   ]
+  },
+  "noticeInformation": {
+   "cat": "bail",
+   "types": [
+    "vide",
+    "meuble",
+    "etudiant"
+   ],
+   "label": "Notice d'information à annexer au bail",
+   "unit": "texte",
+   "note": "Nouvelle notice pour les baux conclus ou renouvelés à compter du 18 octobre 2026 (arrêté du 9 octobre 2026, JO du 17 octobre 2026). Les baux antérieurs gardent l'ancienne notice.",
+   "src": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000054992497/",
+   "values": [
+    {
+     "du": "2015-08-01",
+     "v": "arrêté du 29 mai 2015, JO du 31 mai 2015"
+    },
+    {
+     "du": "2026-10-18",
+     "v": "arrêté du 29 mai 2015 modifié par l'arrêté du 9 octobre 2026, JO du 17 octobre 2026"
     }
    ]
   },
@@ -1162,6 +1207,28 @@
   "Autorisation de prélèvement automatique"
  ],
  "journal": [
+  {
+   "date": "2026-11-22",
+   "titre": "Encadrement des loyers prolongé jusqu'au 24 novembre 2028",
+   "types": [
+    "vide",
+    "meuble",
+    "etudiant"
+   ],
+   "texte": "Loi n° 2026-1072 du 21 novembre 2026 : l'encadrement continue dans les mêmes villes (Paris, Lille, Plaine Commune, Est Ensemble, Lyon-Villeurbanne, Montpellier, Bordeaux, Pays basque, Grenoble). Le locataire a désormais un an après la signature du bail (au lieu de trois mois) pour contester un complément de loyer, y compris pour les baux en cours. À partir du 1er janvier 2027, le loyer hors charges de chaque logement loué doit être déclaré sur « Gérer mon bien immobilier » (impots.gouv.fr), sous peine d'une amende de 150 €.",
+   "src": "https://www.anil.org/documentation-experte/analyses-juridiques-jurisprudence/analyses-juridiques-accueil/analyses-juridiques-2026/loi-pour-retrouver-la-confiance-et-lequilibre-dans-les-rapports-locatifs/"
+  },
+  {
+   "date": "2026-10-18",
+   "titre": "Nouvelle notice d'information à joindre au bail",
+   "types": [
+    "vide",
+    "meuble",
+    "etudiant"
+   ],
+   "texte": "Pour un bail signé ou renouvelé depuis le 18 octobre 2026, joignez la notice d'information issue de l'arrêté du 9 octobre 2026 (texte sur Légifrance). Les baux générés par l'appli citent la bonne version.",
+   "src": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000054992497/"
+  },
   {
    "date": "2026-10-16",
    "titre": "IRL du 3e trimestre 2026 : 148,06 (+1,57 % sur un an)",

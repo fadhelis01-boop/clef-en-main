@@ -246,7 +246,7 @@ function controlesBail(bail, bien){
     if(!maj) add('warn','Encadrement des loyers : renseignez le loyer de référence majoré (€/m²) publié pour ce logement.');
     else if(s && loyer>r2(maj*s)+0.005){
       if(num(bail.complementLoyer)>0 && (cl==='F'||cl==='G')) add('err','Complément de loyer interdit pour un logement classé F ou G.');
-      else if(num(bail.complementLoyer)>0 && bail.complementMotif) add('warn',`Loyer au-dessus du plafond (${eur(maj*s)}) avec complément de loyer : il doit être justifié par des caractéristiques exceptionnelles, le locataire peut le contester sous 3 mois.`);
+      else if(num(bail.complementLoyer)>0 && bail.complementMotif) add('warn',`Loyer au-dessus du plafond (${eur(maj*s)}) avec complément de loyer : il doit être justifié par des caractéristiques exceptionnelles, le locataire peut le contester devant la commission de conciliation dans l'année qui suit la signature du bail.`);
       else add('err',`Encadrement : le loyer de base dépasse le plafond (${eur(r2(maj*s))} = ${String(maj).replace('.',',')} €/m² × ${String(s).replace('.',',')} m²).`);
     } else if(s) add('ok','Loyer inférieur au loyer de référence majoré.');
   }
