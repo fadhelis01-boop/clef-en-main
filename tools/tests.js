@@ -18,6 +18,9 @@ vm.runInContext(`
 const R_=(c)=>vm.runInContext(c, ctx);
 // référentiel daté
 t('IRL T2 2026', R_("irlValeur('2026-T2')"), 148.37);
+t('Prélèvements sociaux LMNP par année', R_("[R('prelevementsSociauxMeuble','2024-12-31'), R('prelevementsSociauxMeuble','2025-12-31'), R('prelevementsSociaux','2025-12-31')]"), [17.2, 18.6, 17.2]);
+t('Notice d\'information selon la signature', R_("[/9 octobre 2026/.test(R('noticeInformation','2026-10-17')), /9 octobre 2026/.test(R('noticeInformation','2026-10-18'))]"), [false, true]);
+t('Plafond micro-BIC par année', R_("[R('microBicPlafond','2025-12-31'), R('microBicPlafond','2026-12-31')]"), [77700, 83600]);
 t('Dépôt max vide', R_("R('depotMaxVide')"), 1);
 t('Décence 2026 : minimum F', R_("R('decenceDPE','2026-10-02')"), 'F');
 t('Décence 2028 : minimum E', R_("R('decenceDPE','2028-01-01')"), 'E');

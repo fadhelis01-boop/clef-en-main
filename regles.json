@@ -322,7 +322,7 @@
    ],
    "label": "Zone tendue : à la relocation, le loyer ne peut dépasser celui de l'ancien locataire",
    "unit": "règle",
-   "note": "Sauf révision IRL non appliquée dans les 12 derniers mois, travaux importants (≥ 6 mois de loyer) ou loyer manifestement sous-évalué. Interdit de toute hausse si DPE F ou G. Décret de relocation reconduit chaque année.",
+   "note": "Sauf révision IRL non appliquée dans les 12 derniers mois, travaux importants (≥ 6 mois de loyer) ou loyer manifestement sous-évalué. Interdit de toute hausse si DPE F ou G. Décret de relocation reconduit chaque année : en vigueur jusqu'au 31 juillet 2027 (décret du 20 juillet 2026, d'après service-public.fr).",
    "src": "https://www.service-public.fr/particuliers/vosdroits/F1311",
    "values": [
     {
@@ -913,7 +913,7 @@
    ],
    "label": "Déficit foncier imputable sur le revenu global (hors intérêts d'emprunt)",
    "unit": "€/an",
-   "note": "Plafond doublé à 21 400 € pour des travaux de rénovation énergétique faisant sortir le logement des classes E, F ou G (dépenses payées de 2023 à 2025, prolongation à vérifier).",
+   "note": "Plafond doublé à 21 400 € pour des travaux de rénovation énergétique faisant sortir le logement des classes E, F ou G vers les classes A à D (dépenses payées de 2023 à 2027 : prolongé pour les dépenses payées en 2026 et 2027 par l'article 47 de la loi de finances pour 2026, n° 2026-103 du 19 février 2026, et le décret n° 2026-1062 du 17 novembre 2026). Gardez le DPE d'avant et celui d'après travaux.",
    "values": [
     {
      "du": "1993-01-01",
@@ -960,7 +960,7 @@
    ],
    "label": "Prélèvements sociaux sur les revenus de location meublée non professionnelle (LMNP)",
    "unit": "%",
-   "note": "CSG 10,6 %, CRDS 0,5 %, prélèvement de solidarité 7,5 % (hausse de la CSG sur les revenus du patrimoine, LFSS 2026), sauf si les bénéfices supportent déjà des cotisations sociales (URSSAF). Date d'effet retenue : revenus 2025 (page impots.gouv.fr des non-résidents) — à confirmer.",
+   "note": "CSG 10,6 %, CRDS 0,5 %, prélèvement de solidarité 7,5 % (hausse de la CSG sur les revenus du patrimoine, LFSS 2026), sauf si les bénéfices supportent déjà des cotisations sociales (URSSAF). S'applique dès l'imposition des revenus 2025 (déclarés au printemps 2026), y compris pour les loyers meublés perçus en 2025.",
    "src": "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux",
    "values": [
     {

@@ -102,7 +102,7 @@ function exporterEcheances(){
     if(b.fin&&b.fin.date) add(b.fin.date, 'Départ du locataire : '+n, 'État des lieux de sortie, clés, compteurs.');
   });
   STATE.baux.filter(b=>b.statut==='sortie').forEach(b=>{ const ri=restitutionInfo(b); if(ri && !(b.fin||{}).depotRestitueLe) add(ri.limite, 'Restitution du dépôt de garantie : '+nomsLocataires(b), 'Au-delà : pénalité de 10 % du loyer par mois de retard.'); });
-  [y, y+1].forEach(an=>{ add(an+'-05-15','Déclaration des revenus locatifs','Clef en Main › Bilan & impôts.'); add(an+'-06-30','Déclaration d\'occupation des logements','impots.gouv.fr › Gérer mes biens immobiliers (si un occupant a changé).'); add(an+'-10-10','Taxe foncière','Enregistrez-la dans les dépenses ; la part TEOM se récupère sur le locataire.');
+  [y, y+1].forEach(an=>{ add(an+'-05-15','Déclaration des revenus locatifs','Clef en Main › Bilan & impôts.'); add(an+'-06-30','Déclaration d\'occupation des logements','impots.gouv.fr › Gérer mes biens immobiliers (si un occupant a changé'+(an>=2027?' ; depuis 2027, déclarez aussi le loyer hors charges de chaque logement loué, amende de 150 € sinon':'')+').'); add(an+'-10-10','Taxe foncière','Enregistrez-la dans les dépenses ; la part TEOM se récupère sur le locataire.');
     if(STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut))) add(an+'-12-10','CFE (location meublée)','Paiement avant le 15 décembre.'); });
   const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'; const d=s=>s.replace(/-/g,'');
   const lignes=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Clef en Main//FR','CALSCALE:GREGORIAN'];

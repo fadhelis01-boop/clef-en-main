@@ -307,3 +307,4 @@ label.btn input[hidden]{display:none}
 .pc-list li.ok .pc-st{background:var(--teal);border-color:var(--teal);color:#fff}
 .pc-list .btnrow{margin:6px 0 0}
 details.plusinfo{border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-top:10px} details.plusinfo summary{cursor:pointer;font-weight:600;color:var(--teal-deep)}
+@media (max-width:600px){.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:2px}.tabs button{padding:8px 10px;font-size:14px}}
