@@ -340,7 +340,7 @@
    ],
    "label": "Territoires appliquant l'encadrement des loyers (loyer de référence majoré)",
    "unit": "liste",
-   "note": "Expérimentation prolongée jusqu'au 24 novembre 2028 à périmètre constant (loi n° 2026-1072 du 21 novembre 2026, JO du 22 novembre 2026) ; une commune peut demander à en sortir. Le locataire peut contester le complément de loyer devant la commission de conciliation dans un délai d'un an à compter de la signature du bail (au lieu de trois mois). Les loyers de référence sont publiés par arrêté préfectoral : consultez le simulateur de votre ville.",
+   "note": "Expérimentation prolongée jusqu'au 24 novembre 2028 à périmètre constant (loi n° 2026-1072 du 21 novembre 2026, JO du 22 novembre 2026) ; une commune peut demander à en sortir. Le locataire peut contester le complément de loyer devant la commission de conciliation dans un délai d'un an à compter de la signature du bail (au lieu de trois mois) ; l'action en diminution d'un loyer supérieur au loyer de référence majoré se prescrit désormais par un an (au lieu de trois ans). Ces délais s'appliquent aux baux en cours (art. 2222 du code civil). Les loyers de référence sont publiés par arrêté préfectoral : consultez le simulateur de votre ville.",
    "src": "https://www.anil.org/documentation-experte/analyses-juridiques-jurisprudence/analyses-juridiques-accueil/analyses-juridiques-2026/loi-pour-retrouver-la-confiance-et-lequilibre-dans-les-rapports-locatifs/",
    "values": [
     {
@@ -1215,7 +1215,7 @@
     "meuble",
     "etudiant"
    ],
-   "texte": "Loi n° 2026-1072 du 21 novembre 2026 : l'encadrement continue dans les mêmes villes (Paris, Lille, Plaine Commune, Est Ensemble, Lyon-Villeurbanne, Montpellier, Bordeaux, Pays basque, Grenoble). Le locataire a désormais un an après la signature du bail (au lieu de trois mois) pour contester un complément de loyer, y compris pour les baux en cours. À partir du 1er janvier 2027, le loyer hors charges de chaque logement loué doit être déclaré sur « Gérer mon bien immobilier » (impots.gouv.fr), sous peine d'une amende de 150 €.",
+   "texte": "Loi n° 2026-1072 du 21 novembre 2026 : l'encadrement continue dans les mêmes villes (Paris, Lille, Plaine Commune, Est Ensemble, Lyon-Villeurbanne, Montpellier, Bordeaux, Pays basque, Grenoble). Le locataire a désormais un an après la signature du bail (au lieu de trois mois) pour contester un complément de loyer, et l'action en baisse d'un loyer dépassant le plafond se prescrit par un an au lieu de trois, y compris pour les baux en cours. À partir du 1er janvier 2027, le loyer hors charges de chaque logement loué doit être déclaré sur « Gérer mon bien immobilier » (impots.gouv.fr), sous peine d'une amende de 150 €.",
    "src": "https://www.anil.org/documentation-experte/analyses-juridiques-jurisprudence/analyses-juridiques-accueil/analyses-juridiques-2026/loi-pour-retrouver-la-confiance-et-lequilibre-dans-les-rapports-locatifs/"
   },
   {
