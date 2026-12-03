@@ -97,7 +97,7 @@ const DECENCE = [
   'Cuisine ou coin cuisine avec évier (eau chaude et froide) et emplacement pour cuisson',
   'Installation sanitaire intérieure : WC séparé de la cuisine, douche ou baignoire',
   'Éclairage naturel suffisant des pièces principales',
-  'Absence de nuisibles (rongeurs, insectes)',
+  'Absence de nuisibles (rongeurs, insectes, punaises de lit), à l\'entrée et pendant tout le bail : en cas d\'infestation, le bailleur fait traiter ou s\'entend avec le locataire sur la prise en charge (conseils : stop-punaises.gouv.fr)',
   'Performance énergétique minimale (classe DPE autorisée à la date du bail)',
   'Détecteur de fumée installé'
 ];
