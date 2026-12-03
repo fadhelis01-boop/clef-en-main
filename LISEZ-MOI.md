@@ -87,6 +87,16 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.5.2 (veille et contrôle de décembre 2026)
+
+- **Encadrement des loyers** prolongé jusqu'au 24 novembre 2028 ; le locataire a désormais un an pour contester un complément de loyer ou un loyer au-dessus du plafond (loi n° 2026-1072).
+- **Nouvelle notice d'information** (arrêté du 9 octobre 2026) : le bail et le récépissé des annexes citent la bonne notice selon la date de signature.
+- **Déclaration du loyer aux impôts** à partir de 2027 (« Gérer mes biens immobiliers », amende de 150 € sinon) : rappel dans les alertes et l'agenda.
+- **Fiscalité** : plafond micro-BIC de 83 600 €, prélèvements sociaux de 18,6 % en meublé, déficit foncier doublé prolongé pour 2026-2027 ; le bilan d'une année passée utilise les taux de cette année-là.
+- **Téléphone** : tous les onglets des Courriers sont visibles. **Décence** : punaises de lit.
+
+Détail dans [AUDIT-2026-12.md](AUDIT-2026-12.md), section 5.
+
 ## Nouveautés 2.5.0 (audit du 3 décembre 2026)
 
 Détail dans [AUDIT-2026-12.md](AUDIT-2026-12.md).
