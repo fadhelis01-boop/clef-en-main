@@ -87,6 +87,10 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.5.4
+
+- **Signature du bail** : si l'étape « logement décent » du parcours n'est pas cochée, il faut certifier la décence du logement (décret n° 2002-120) avant de déclarer le bail signé. Les points non conformes du bail (dépôt trop élevé, clause interdite…) sont rappelés au même moment.
+
 ## Nouveautés 2.5.3 (test d'un bail complet, décembre 2026)
 
 - **Acte de cautionnement** : la caution doit recopier elle-même la mention de l'article 2297 du Code civil, avec le montant en chiffres et en toutes lettres, à peine de nullité (article 22-1 de la loi de 1989). L'acte la présente dans un encadré, écrit le montant en lettres et ajoute, pour une caution solidaire, la renonciation aux bénéfices de discussion et de division. L'ancienne mention, selon laquelle la loi ELAN avait supprimé cette obligation, était inexacte.

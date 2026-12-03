@@ -208,9 +208,18 @@ function docsLibraryHtml(bail){
   }).join('');
 }
 async function marquerSigne(bailId){
-  const b=byId('baux',bailId);
-  openModal({title:'Le bail est signé', body:formHtml([{n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature||todayISO()},{n:'info', t:'info', l:'Dès maintenant : faites l\'état des lieux d\'entrée, remettez les annexes contre récépissé et demandez l\'attestation d\'assurance.'}]),
-    actions:[{label:'Annuler'},{label:'Confirmer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg); b.dateSignature=v.dateSignature; b.statut='actif'; upsert('baux',b); toast('Bail en cours : les loyers sont suivis.'); refresh(); }}]});
+  const b=byId('baux',bailId); const bien=byId('biens',b.bienId)||{};
+  const decenceFaite=!!(bien.parcours||{}).decence;
+  const errs=controlesBail(b, bien).filter(c=>c.lv==='err');
+  const champs=[{n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature||todayISO()}];
+  if(!decenceFaite) champs.push({n:'decence', t:'check', v:false, l:'Je certifie que le logement est décent : surface d\'au moins 9 m², pas de risque pour la sécurité ou la santé, chauffage, eau chaude, sanitaires, aération, électricité et gaz sans danger, détecteur de fumée (décret n° 2002-120).', h:'Obligatoire avant de louer : un logement non décent ouvre droit à des travaux imposés et à une baisse du loyer.'});
+  champs.push({n:'info', t:'info', l:'Dès maintenant : faites l\'état des lieux d\'entrée, remettez les annexes contre récépissé et demandez l\'attestation d\'assurance.'});
+  const alerte = errs.length ? `<div class="infobox warn"><b>Ce bail comporte ${plural(errs.length,'point non conforme','points non conformes')}.</b> Les clauses contraires à la loi sont sans effet, et un loyer ou un dépôt trop élevés devront être rendus. Corrigez-le par avenant si besoin :<ul>${errs.map(e=>'<li>'+esc(e.t)+'</li>').join('')}</ul></div>` : '';
+  openModal({title:'Le bail est signé', body:alerte+formHtml(champs),
+    actions:[{label:'Annuler'},{label:'Confirmer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
+      if(!decenceFaite && !v.decence){ toast('Cochez d\'abord la case : le logement doit être décent pour être loué.'); return false; }
+      if(!decenceFaite){ bien.parcours=Object.assign(bien.parcours||{}, {decence:true}); upsert('biens', bien); }
+      b.dateSignature=v.dateSignature; b.statut='actif'; upsert('baux',b); toast('Bail en cours : les loyers sont suivis.'); refresh(); }}]});
 }
 async function supprimerBail(bailId){
   const b=byId('baux',bailId);

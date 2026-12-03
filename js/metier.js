@@ -272,7 +272,7 @@ function controlesBail(bail, bien){
   if((bail.garants||[]).some(g=>g.type==='personne') && bien.gli && !['etudiant'].includes(bail.type) && !bail.locataireApprenti)
     add('err','Vous avez une assurance loyers impayés (GLI) : vous ne pouvez pas exiger en plus une caution personne physique (sauf étudiant ou apprenti).');
   // clauses interdites dans les conditions particulières
-  clausesInterdites(bail.conditionsParticulieres).forEach(c=>add('err',`Conditions particulières : « ${c.m} » — ${c.t} Retirez cette clause (étape « Dernières précisions »).`));
+  clausesInterdites(bail.conditionsParticulieres).forEach(c=>add('err',`Conditions particulières : « ${c.m} » — ${c.t} Retirez cette clause des conditions particulières.`));
   // 2026 : servitude de résidence principale
   if(d>='2026-10-01' && !bien.servitudeRPConnue) add('warn','Vérifiez en mairie (service urbanisme) si le logement est soumis à une servitude de résidence principale prévue par le plan local d\'urbanisme : si c\'est le cas, le bail doit le mentionner (contrat type en vigueur depuis le 1er octobre 2026).');
   if(bien.regime==='copro' && !(bien.pno||{}).assureur) add('warn','Copropriété : l\'assurance propriétaire non occupant (PNO) est obligatoire.');
