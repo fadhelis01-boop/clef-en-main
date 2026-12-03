@@ -14,7 +14,7 @@
    ===================================================================================== */
 const REG_DEFAULT = {
   schema: 1,
-  version: '2026-10-02',
+  version: '2026-12-03',
   categories: {
     bail:      'Contrat de bail',
     loyer:     'Loyer, révision, encadrement',
@@ -54,19 +54,19 @@ const REG_DEFAULT = {
         '2020-T1':130.57,'2020-T2':130.57,'2020-T3':130.59,'2020-T4':130.52,'2021-T1':130.69,'2021-T2':131.12,'2021-T3':131.67,'2021-T4':132.62,
         '2022-T1':133.93,'2022-T2':135.84,'2022-T3':136.27,'2022-T4':137.26,'2023-T1':138.61,'2023-T2':140.59,'2023-T3':141.03,'2023-T4':142.06,
         '2024-T1':143.46,'2024-T2':145.17,'2024-T3':144.51,'2024-T4':144.64,'2025-T1':145.47,'2025-T2':146.68,'2025-T3':145.77,'2025-T4':145.78,
-        '2026-T1':146.6,'2026-T2':148.37 },
-      publie:{ '2025-T3':'2025-10-17','2025-T4':'2026-01-16','2026-T1':'2026-04-16','2026-T2':'2026-07-12' },
-      prochaine:'2026-10-15' },
+        '2026-T1':146.6,'2026-T2':148.37,'2026-T3':148.06 },
+      publie:{ '2025-T3':'2025-10-17','2025-T4':'2026-01-16','2026-T1':'2026-04-16','2026-T2':'2026-07-12','2026-T3':'2026-10-16' },
+      prochaine:'2027-01-15' },
     irlCorse: { cat:'loyer', types:['vide','meuble','etudiant'], label:'IRL de la collectivité de Corse', unit:'indice', kind:'serie',
       note:'Indice propre à la Corse depuis le 3e trimestre 2022 (loi du 16 août 2022). Avant, l\'indice national s\'applique.',
       src:'https://www.insee.fr/fr/statistiques/serie/010760507',
       serie:{ '2021-T3':131.67,'2021-T4':132.62,'2022-T1':133.93,'2022-T2':135.84,'2022-T3':134.3,'2022-T4':135.27,'2023-T1':136.6,'2023-T2':138.55,'2023-T3':136.98,'2023-T4':137.97,
-        '2024-T1':139.33,'2024-T2':143.07,'2024-T3':140.36,'2024-T4':140.48,'2025-T1':141.28,'2025-T2':144.56,'2025-T3':141.58,'2025-T4':141.59,'2026-T1':142.38,'2026-T2':146.22 } },
+        '2024-T1':139.33,'2024-T2':143.07,'2024-T3':140.36,'2024-T4':140.48,'2025-T1':141.28,'2025-T2':144.56,'2025-T3':141.58,'2025-T4':141.59,'2026-T1':142.38,'2026-T2':146.22,'2026-T3':143.8 } },
     irlOutremer: { cat:'loyer', types:['vide','meuble','etudiant'], label:'IRL des départements et régions d\'outre-mer (article 73)', unit:'indice', kind:'serie',
       note:'Guadeloupe, Martinique, Guyane, La Réunion, Mayotte. Indice propre depuis le 3e trimestre 2022.',
       src:'https://www.insee.fr/fr/statistiques/serie/010760509',
       serie:{ '2021-T3':131.67,'2021-T4':132.62,'2022-T1':133.93,'2022-T2':135.84,'2022-T3':134.96,'2022-T4':135.93,'2023-T1':137.27,'2023-T2':139.23,'2023-T3':138.33,'2023-T4':139.32,
-        '2024-T1':140.7,'2024-T2':143.77,'2024-T3':141.74,'2024-T4':141.86,'2025-T1':142.67,'2025-T2':145.27,'2025-T3':142.97,'2025-T4':142.98,'2026-T1':143.78,'2026-T2':146.94 } },
+        '2024-T1':140.7,'2024-T2':143.77,'2024-T3':141.74,'2024-T4':141.86,'2025-T1':142.67,'2025-T2':145.27,'2025-T3':142.97,'2025-T4':142.98,'2026-T1':143.78,'2026-T2':146.94,'2026-T3':145.21 } },
     decenceDPEOutremer: { cat:'energie', types:['tous'], label:'Classe DPE minimale pour louer — Outre-mer', unit:'classe',
       note:'Guadeloupe, Martinique, Guyane, La Réunion, Mayotte : G interdit en 2028, F en 2031 (loi Climat et résilience).',
       values:[ {du:'2028-01-01', v:'F'}, {du:'2031-01-01', v:'E'} ] },
@@ -214,6 +214,9 @@ const REG_DEFAULT = {
 
   /* Journal des évolutions : chaque entrée vise des types de bail ; l'appli prévient pour les baux concernés. */
   journal: [
+    {date:'2026-10-16', titre:'IRL du 3e trimestre 2026 : 148,06 (+1,57 % sur un an)', types:['vide','meuble','etudiant'],
+     texte:'Valeur à utiliser pour les baux dont l\'indice de référence est le 3e trimestre. Corse : 143,80 ; Outre-mer : 145,21. Prochaine publication : mi-janvier 2027.',
+     src:'https://www.insee.fr/fr/statistiques/serie/001515333'},
     {date:'2026-10-02', titre:'Indices de loyers propres à la Corse et à l\'Outre-mer', types:['vide','meuble','etudiant'],
      texte:'Les baux situés en Corse ou dans un département d\'outre-mer sont révisés avec leur indice propre (publié par l\'INSEE depuis 2022). L\'appli choisit automatiquement le bon indice d\'après le code postal du logement.',
      src:'https://www.insee.fr/fr/statistiques/serie/010760507'},

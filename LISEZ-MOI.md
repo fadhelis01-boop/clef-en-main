@@ -86,3 +86,15 @@ Bon à savoir :
 - **Quittances** : un montant incomplet donne un reçu partiel, et plusieurs mois peuvent être faits d'un coup.
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
+
+## Nouveautés 2.5.0 (audit du 3 décembre 2026)
+
+Détail dans [AUDIT-2026-12.md](AUDIT-2026-12.md).
+
+- **Parcours « Ma première location »** sur chaque logement : toutes les étapes dans l'ordre (diagnostics, décence, règles de la commune, assurance, vide ou meublé, loyer, annonce, locataire, bail, état des lieux, signature, assurance du locataire, encaissements, formalités du meublé, impôts, copie de sécurité), cochées automatiquement ; « Relouer ce logement » au départ d'un locataire.
+- **Formulaire du logement allégé** : 16 champs au départ au lieu de 42.
+- **Guides pour débutant** : l'essentiel en 6 étapes, vide ou meublé, fixer le loyer, logement décent, faux dossiers et garanties.
+- **Pièces jointes** par logement (bail signé, diagnostics, attestations, factures…), incluses dans les copies de sécurité.
+- **Mes échéances dans l'agenda** : export des dates clés avec rappel 7 jours avant.
+- **Nouvelles alertes** : entretien de la chaudière, immatriculation et CFE du meublé, logement vide, règles légales à vérifier.
+- Indices des loyers du 3e trimestre 2026.

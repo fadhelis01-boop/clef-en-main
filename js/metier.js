@@ -306,6 +306,8 @@ function cycleDeVie(){
         b.fin=Object.assign({date:fin, motif: b.statut==='preavis' ? (b.fin&&b.fin.motif)||'Congé' : 'Terme du bail'}, b.fin||{});
         if(!b.fin.remiseCles) b.fin.remiseCles=fin;
         b.statut='sortie'; b.updatedAt=new Date().toISOString(); changed=true;
+        // relocation : les étapes liées au locataire précédent sont à refaire
+        const bi=bienDe(b); if(bi && bi.id){ bi.parcours=bi.parcours||{}; ['annonce','candidats','loyer','choixMeuble','argent','impots','masque'].forEach(k=>delete bi.parcours[k]); bi.updatedAt=new Date().toISOString(); }
       }
     }
     if(b.statut==='sortie'){
@@ -417,6 +419,7 @@ function computeAlerts(){
     if(['09','10'].includes(mo)) alerte(L,3,null,null,'Taxe foncière (mi-octobre)', 'Pensez à l\'enregistrer dans les dépenses du bien : la part « ordures ménagères » (TEOM) se récupère sur le locataire.', [{l:'Ajouter une dépense', fn:()=>openDepense()}]);
     if(['11','12'].includes(mo) && STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut))) alerte(L,3,null,null,'CFE des locations meublées (15 décembre)', 'La cotisation foncière des entreprises concerne les loueurs en meublé (exonération possible sous '+eur0(R('cfeExoneration'))+' de recettes).', []);
   }
+  if(typeof alertesSupplementaires==='function'){ try{ alertesSupplementaires(L); }catch(e){ console.error(e); } }
   L.sort((a,b)=>a.niv-b.niv);
   return L;
 }

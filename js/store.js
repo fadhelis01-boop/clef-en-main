@@ -4,7 +4,7 @@
    reprise des données de l'ancienne version (v1, localStorage « clefenmain: »).
    ===================================================================================== */
 const DB_NAME = 'clef-en-main', DB_VER = 1;
-const COLLS = ['bailleurs','biens','baux','paiements','depenses','docs','decomptes','fiches'];
+const COLLS = ['bailleurs','biens','baux','paiements','depenses','docs','decomptes','fiches','pieces'];
 /* Courrier rapide : objets temporaires reconstruits depuis une fiche (identifiants « xp… »), en mémoire seulement */
 let EXPRESS = {bailleurs:{}, biens:{}, baux:{}, paiements:[], decomptes:[]};
 const isXp = id => typeof id==='string' && id.startsWith('xp');
@@ -12,7 +12,7 @@ let DB = null;
 let STATE = null;
 
 function emptyState(){
-  return { schema:2, bailleurs:[], biens:[], baux:[], paiements:[], depenses:[], docs:[], decomptes:[], fiches:[],
+  return { schema:2, bailleurs:[], biens:[], baux:[], paiements:[], depenses:[], docs:[], decomptes:[], fiches:[], pieces:[],
     corbeille:[], suppr:{}, settings:{ createdAt:todayISO(), lastBackup:null, regVu:null, regCheck:null, onboarding:false } };
 }
 
@@ -130,7 +130,7 @@ async function purgeCorbeille(force){
 }
 function photoIdsOf(obj){
   const ids=[]; const walk=o=>{ if(!o||typeof o!=='object') return; if(Array.isArray(o)) return o.forEach(walk);
-    for(const k in o){ if(k==='photos' && Array.isArray(o[k])) o[k].forEach(p=>{ if(typeof p==='string' && p.startsWith('ph_')) ids.push(p); }); else walk(o[k]); } };
+    for(const k in o){ if(k==='photos' && Array.isArray(o[k])) o[k].forEach(p=>{ if(typeof p==='string' && p.startsWith('ph_')) ids.push(p); }); else if(k==='fichier' && typeof o[k]==='string' && o[k].startsWith('pj_')) ids.push(o[k]); else walk(o[k]); } };
   walk(obj); return ids;
 }
 

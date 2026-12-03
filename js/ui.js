@@ -60,7 +60,7 @@ function scrAccueil(m){
   const rows=baux.map(b=>{ const l=etatMois(b, mk); const c=compteLocatif(b); if(l){ attendu+=l.montant; recu+=l.paye; } if(c.solde>0) impTot+=c.solde; return {b, l, c}; });
   const alerts=computeAlerts();
   const urg=alerts.filter(a=>a.niv===1).length;
-  m.innerHTML = head('Bonjour'+(STATE.bailleurs[0]&&STATE.bailleurs[0].prenom?' '+esc(STATE.bailleurs[0].prenom):''), fdate(t).replace(/^./,c=>c.toUpperCase())) + bandeauInstallation() + bandeauCopie() + `
+  m.innerHTML = head('Bonjour'+(STATE.bailleurs[0]&&STATE.bailleurs[0].prenom?' '+esc(STATE.bailleurs[0].prenom):''), fdate(t).replace(/^./,c=>c.toUpperCase())) + bandeauInstallation() + bandeauCopie() + accueilParcoursHtml() + `
     <div class="kpis">
       <div class="kpi"><div class="k">Loyers de ${MOIS[parseISO(t).getMonth()]}</div><div class="v">${eur0(recu)} <small>/ ${eur0(attendu)}</small></div><div class="bar"><span style="width:${attendu?Math.min(100,recu/attendu*100):0}%"></span></div></div>
       <div class="kpi ${impTot>0?'bad':''}"><div class="k">Impayés en cours</div><div class="v">${eur0(impTot)}</div><div class="s">${impTot>0?'Voir les actions ci-dessous':'Tout est à jour'}</div></div>
@@ -83,6 +83,7 @@ function scrAccueil(m){
       ${tile('brick','⏰','Relancer un impayé','Rappel, relance, mise en demeure.', "pickBail(id=>openDoc('relance',id))")}
       ${tile('teal','🧮','Ajouter une dépense','Taxe foncière, travaux, copropriété…', "openDepense()")}
       ${tile('amber','💾','Sauvegarder / autre appareil','Copie à ranger dans votre Drive / iCloud.', "openSauvegarde()")}
+      ${tile('teal','📅','Mes échéances dans l\'agenda','Révisions, congés, assurances, impôts : rappels 7 jours avant.', "exporterEcheances()")}
     </div></section>`;
 }
 function scrBienvenue(m){
@@ -95,7 +96,7 @@ function scrBienvenue(m){
     <button class="btn btn-teal" onclick="openExpress()">⚡ Juste un courrier ou une quittance</button>
     
     <button class="btn btn-ghost" onclick="openSauvegarde('import')">Restaurer une copie de sécurité</button></div>
-    <p class="center"><button class="linkbtn" onclick="openGuide('mobile')">Pas à pas : installer et utiliser l'appli sur iPhone et Android</button></p>
+    <p class="center"><button class="linkbtn" onclick="openGuide('premiere')">Je loue pour la première fois : l'essentiel en 6 étapes</button><br><button class="linkbtn" onclick="openGuide('mobile')">Pas à pas : installer et utiliser l'appli sur iPhone et Android</button></p>
     <p class="hint center">Vos données restent sur votre appareil. Rien n'est envoyé sur Internet.</p></div>`;
 }
 function tile(c, ic, t, d, on){ return `<button class="actiontile ${c}" onclick="${on}"><div class="ic" aria-hidden="true">${ic}</div><div class="t">${t}</div><div class="d">${d}</div></button>`; }
@@ -149,9 +150,10 @@ function scrBien(m){
   ({location:tabLocation, loyers:tabLoyers, charges:tabCharges, docs:tabDocs, depenses:tabDepenses, infos:tabInfos, historique:tabHistorique}[tab]||tabLocation)(a, bien, bail);
 }
 function tabLocation(a, bien, bail){
+  if(!bail || parcoursVisible(bien)){ setTimeout(()=>bindParcours(a, bien), 0); }
   if(!bail){
     const ctl=controlesBail({type:'vide', dateDebut:todayISO(), loyerHC:0, depot:0, bailleurId:bien.bailleurId}, bien).filter(c=>c.lv!=='ok' && !/Dépôt|loyer/i.test(c.t));
-    a.innerHTML = `<div class="card cta"><div><h2>Ce logement est libre</h2><p>L'assistant vous pose quelques questions simples, choisit le bon type de bail (vide, meublé, étudiant, mobilité), vérifie le loyer, le dépôt de garantie et les diagnostics, puis prépare tous les documents.</p></div>
+    a.innerHTML = (parcoursVisible(bien)?parcoursHtml(bien):'') + `<div class="card cta"><div><h2>Ce logement est libre</h2><p>L'assistant vous pose quelques questions simples, choisit le bon type de bail (vide, meublé, étudiant, mobilité), vérifie le loyer, le dépôt de garantie et les diagnostics, puis prépare tous les documents.</p></div>
       <button class="btn btn-amber btn-lg" onclick="startAssistantBail('${bien.id}')">Louer ce logement</button></div>
       ${ctl.length?`<div class="card"><h3>Avant de louer, vérifiez</h3><ul class="checks">${ctl.map(c=>`<li class="${c.lv}">${esc(c.t)}</li>`).join('')}</ul><button class="btn btn-ghost btn-sm" onclick="go('bien',{id:'${bien.id}',tab:'infos'})">Compléter la fiche du logement</button></div>`:''}
       <div class="card"><h3>Le logement est-il décent ?</h3><p class="small">Avant toute location (décret n° 2002-120), vérifiez :</p><ul class="checks">${DECENCE.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>
@@ -162,7 +164,7 @@ function tabLocation(a, bien, bail){
   }
   const x=ctxBail(bail.id); const c=compteLocatif(bail); const rv=revisionInfo(bail); const ech=echeanceBail(bail); const cg=dateLimiteCongeBailleur(bail);
   const l=loyerA(bail, todayISO());
-  a.innerHTML = `${bail.statut==='brouillon'?`<div class="infobox warn"><b>Bail en préparation.</b> Imprimez-le, signez-le avec le locataire, puis indiquez-le ici : les loyers commenceront à être suivis. <div class="btnrow"><button class="btn btn-teal btn-sm" onclick="marquerSigne('${bail.id}')">Le bail est signé</button><button class="btn btn-ghost btn-sm" onclick="openDoc('contrat_bail','${bail.id}')">Imprimer le bail</button><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier</button><button class="btn btn-ghost btn-sm" onclick="supprimerBail('${bail.id}')">Abandonner</button></div></div>`:''}
+  a.innerHTML = (parcoursVisible(bien)?parcoursHtml(bien):'') + `${bail.statut==='brouillon'?`<div class="infobox warn"><b>Bail en préparation.</b> Imprimez-le, signez-le avec le locataire, puis indiquez-le ici : les loyers commenceront à être suivis. <div class="btnrow"><button class="btn btn-teal btn-sm" onclick="marquerSigne('${bail.id}')">Le bail est signé</button><button class="btn btn-ghost btn-sm" onclick="openDoc('contrat_bail','${bail.id}')">Imprimer le bail</button><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier</button><button class="btn btn-ghost btn-sm" onclick="supprimerBail('${bail.id}')">Abandonner</button></div></div>`:''}
     ${bail.statut==='sortie'?`<div class="card cta brick"><div><h2>Le locataire est parti</h2><p>Dernières étapes : état des lieux de sortie, restitution du dépôt (${restitutionInfo(bail)?'avant le '+fdate(restitutionInfo(bail).limite):'1 mois, ou 2 mois en cas de dégradations'}), solde du compte. Le bail sera ensuite archivé automatiquement ; le logement est déjà disponible pour un nouveau bail.</p></div>
       <div class="btnrow"><button class="btn btn-ghost" onclick="openEDL('${bail.id}','sortie')">État des lieux</button><button class="btn btn-ghost" onclick="openDoc('restitution_depot','${bail.id}')">Restituer le dépôt</button><button class="btn btn-brick" onclick="clotureManuelle('${bail.id}')">Clôturer le bail</button><button class="btn btn-amber" onclick="startAssistantBail('${bien.id}')">Préparer le bail suivant</button></div></div>`:''}
     <div class="grid2">
@@ -290,7 +292,7 @@ function tabDocs(a, bien){
   const docs=STATE.docs.filter(d=>d.bienId===bien.id || bauxDuBien(bien.id).some(b=>b.id===d.bailId)).sort((x,y)=>(y.createdAt+y.id).localeCompare(x.createdAt+x.id));
   const q=(UI.p.q||'').toLowerCase();
   const list=docs.filter(d=>!q || ((DOCS[d.type]||{}).l||'').toLowerCase().includes(q) || nomsLocataires(byId('baux',d.bailId)||{}).toLowerCase().includes(q));
-  a.innerHTML = `<div class="field"><input type="search" placeholder="Rechercher un document…" value="${esc(UI.p.q||'')}" oninput="UI.p.q=this.value; clearTimeout(window._qt); window._qt=setTimeout(()=>{refresh(); const s=document.querySelector('input[type=search]'); if(s){s.focus(); s.setSelectionRange(s.value.length,s.value.length);}},350)" aria-label="Rechercher"></div>
+  a.innerHTML = piecesHtml(bien) + `<h3 class="sect">Documents faits avec l'appli</h3><div class="field"><input type="search" placeholder="Rechercher un document…" value="${esc(UI.p.q||'')}" oninput="UI.p.q=this.value; clearTimeout(window._qt); window._qt=setTimeout(()=>{refresh(); const s=document.querySelector('input[type=search]'); if(s){s.focus(); s.setSelectionRange(s.value.length,s.value.length);}},350)" aria-label="Rechercher"></div>
     ${list.length?`<div class="doclist">${list.map(d=>docRow(d)).join('')}</div>`:'<div class="card empty"><div class="ic">🗂️</div><p>Aucun document pour l\'instant.</p></div>'}`;
 }
 function docRow(d){

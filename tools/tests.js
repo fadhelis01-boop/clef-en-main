@@ -4,7 +4,7 @@ const fs=require('fs'), path=require('path'), vm=require('vm');
 const root=path.join(__dirname,'..');
 const ctx={console, setTimeout, clearTimeout, window:{addEventListener(){}}, document:{addEventListener(){}}, navigator:{userAgent:'test'}, location:{protocol:'file:'}, toast(){}};
 vm.createContext(ctx);
-for(const f of ['regles.js','js/core.js','js/store.js','js/metier.js','js/textes.js','js/docs.js','js/envoi.js','js/charges.js','js/assistant.js','js/plus.js','js/express.js']) vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), ctx, {filename:f});
+for(const f of ['regles.js','js/core.js','js/store.js','js/metier.js','js/textes.js','js/docs.js','js/envoi.js','js/charges.js','js/assistant.js','js/plus.js','js/express.js','js/parcours.js','js/coffre.js']) vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'), ctx, {filename:f});
 let ok=0, ko=0;
 const t=(nom, got, exp)=>{ const g=JSON.stringify(got), e=JSON.stringify(exp); if(g===e){ ok++; } else { ko++; console.log('ÉCHEC', nom, '\n  obtenu :', g, '\n  attendu:', e); } };
 vm.runInContext(`
@@ -110,6 +110,19 @@ t('Rapide : contexte restauré après redémarrage', R_(`${XP}.bail.loyerHC`), 6
 t('Rapide : le document est bien enregistré', R_(`(()=>{ const n=STATE.docs.length; saveDoc('relance', ${XP}, {niveau:'1', montant:300, periode:'sept.', envoi:'simple'}); const d=STATE.docs[STATE.docs.length-1]; return STATE.docs.length===n+1 && d.express===true && !!d.ficheSnap && d.bailId==='xpba_fi_t1'; })()`), true);
 t('Rapide : plusieurs quittances d\'un coup', R_(`(()=>{ const n=STATE.docs.length; saveDoc('quittance', ${XP}, {mois:'2026-06', moisFin:'2026-08'}); return STATE.docs.length-n; })()`), 3);
 R_(`confirmBox=()=>Promise.resolve(true); window.__conv=expressConvertir('fi_t1');`);
+// parcours « première location », pièces jointes, agenda, alertes (audit du 3 décembre 2026)
+R_(`STATE.biens.push({id:'bi_p', bailleurId:'bl1', statut:'actif', adresse:'1 rue P', cp:'75011', ville:'Paris', surface:20, pieces:1, anneeConstruction:1930, dpe:{}, diagnostics:{}, createdAt:'2025-01-01'});`);
+t('Diagnostics d\'un immeuble de 1930', R_("diagnosticsAFaire(byId('biens','bi_p')).map(d=>d.k)"), ['dpe','erp','crep','amiante','elec','gaz']);
+t('Parcours d\'un logement libre : 16 étapes, aucune faite', R_("(E=>[E.length, E.filter(e=>e.ok).length])(etapesLocation(byId('biens','bi_p')))"), [16, 0]);
+t('Parcours visible pour un logement libre', R_("parcoursVisible(byId('biens','bi_p'))"), true);
+R_(`STATE.baux.push({id:'ba_p', bienId:'bi_p', bailleurId:'bl1', statut:'actif', type:'meuble', dateDebut:'2026-09-01', loyerHC:700, charges:50, chargesType:'forfait', depot:1400, jourPaiement:1, historiqueLoyer:[{du:'2026-09-01', loyerHC:700, charges:50}], locataires:[{nom:'Dubois'}], garants:[]});`);
+t('Meublé : étape immatriculation ajoutée', R_("etapesLocation(byId('biens','bi_p')).some(e=>e.k==='siret')"), true);
+t('Meublé sans SIRET : alerte', R_("(()=>{ const L=[]; alertesSupplementaires(L); return L.some(a=>/immatriculation/.test(a.titre)); })()"), true);
+t('Pièce jointe incluse dans les copies', R_("(()=>{ STATE.pieces.push({id:'pc_t', bienId:'bi_p', fichier:'pj_test', nom:'bail.pdf'}); return photoIdsOf(STATE).includes('pj_test'); })()"), true);
+t('Export agenda : échéances et rappel mensuel', R_("(()=>{ let txt=''; const old=downloadBlob; downloadBlob=(b)=>{ txt=b.__txt||''; }; const OB=typeof Blob!=='undefined'?Blob:undefined; Blob=function(parts){ this.__txt=parts.join(''); }; exporterEcheances(); Blob=OB; downloadBlob=old; return /BEGIN:VEVENT/.test(txt) && /RRULE:FREQ=MONTHLY/.test(txt) && /TRIGGER:-P7D/.test(txt); })()"), true);
+R_(`byId('biens','bi_p').parcours={annonce:true, candidats:true, decence:true}; byId('baux','ba_p').statut='preavis'; byId('baux','ba_p').fin={date:'2026-09-20'}; cycleDeVie();`);
+t('Relocation : étapes du locataire précédent remises à zéro', R_("(p=>[!!p.annonce, !!p.candidats, !!p.decence])(byId('biens','bi_p').parcours)"), [false, false, true]);
+t('Relocation : titre du parcours', R_("/Relouer ce logement/.test(parcoursHtml(byId('biens','bi_p')))"), true);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];

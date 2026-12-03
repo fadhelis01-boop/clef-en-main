@@ -297,3 +297,13 @@ label.btn input[hidden]{display:none}
 .xpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .xpdoc{text-align:left;border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:11px 12px;font-size:14px;font-weight:600;min-height:46px}
 .xpdoc:hover{border-color:var(--amber)}
+
+/* ---------- parcours, pièces jointes ---------- */
+.parcours .pc-head{display:flex;justify-content:space-between;align-items:center}
+.pc-list{list-style:none;padding:0;margin:10px 0 0}
+.pc-list li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line-soft)}
+.pc-list li.ok{opacity:.6} .pc-list li.next{background:var(--amber-bg);margin:0 -12px;padding:10px 12px;border-radius:10px}
+.pc-st{flex-shrink:0;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.pc-list li.ok .pc-st{background:var(--teal);border-color:var(--teal);color:#fff}
+.pc-list .btnrow{margin:6px 0 0}
+details.plusinfo{border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-top:10px} details.plusinfo summary{cursor:pointer;font-weight:600;color:var(--teal-deep)}

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": "2026-10-02",
+ "version": "2026-12-03",
  "categories": {
   "bail": "Contrat de bail",
   "loyer": "Loyer, révision, encadrement",
@@ -180,15 +180,17 @@
     "2025-T3": 145.77,
     "2025-T4": 145.78,
     "2026-T1": 146.6,
-    "2026-T2": 148.37
+    "2026-T2": 148.37,
+    "2026-T3": 148.06
    },
    "publie": {
     "2025-T3": "2025-10-17",
     "2025-T4": "2026-01-16",
     "2026-T1": "2026-04-16",
-    "2026-T2": "2026-07-12"
+    "2026-T2": "2026-07-12",
+    "2026-T3": "2026-10-16"
    },
-   "prochaine": "2026-10-15"
+   "prochaine": "2027-01-15"
   },
   "irlCorse": {
    "cat": "loyer",
@@ -222,7 +224,8 @@
     "2025-T3": 141.58,
     "2025-T4": 141.59,
     "2026-T1": 142.38,
-    "2026-T2": 146.22
+    "2026-T2": 146.22,
+    "2026-T3": 143.8
    }
   },
   "irlOutremer": {
@@ -257,7 +260,8 @@
     "2025-T3": 142.97,
     "2025-T4": 142.98,
     "2026-T1": 143.78,
-    "2026-T2": 146.94
+    "2026-T2": 146.94,
+    "2026-T3": 145.21
    }
   },
   "decenceDPEOutremer": {
@@ -1158,6 +1162,17 @@
   "Autorisation de prélèvement automatique"
  ],
  "journal": [
+  {
+   "date": "2026-10-16",
+   "titre": "IRL du 3e trimestre 2026 : 148,06 (+1,57 % sur un an)",
+   "types": [
+    "vide",
+    "meuble",
+    "etudiant"
+   ],
+   "texte": "Valeur à utiliser pour les baux dont l'indice de référence est le 3e trimestre. Corse : 143,80 ; Outre-mer : 145,21. Prochaine publication : mi-janvier 2027.",
+   "src": "https://www.insee.fr/fr/statistiques/serie/001515333"
+  },
   {
    "date": "2026-10-02",
    "titre": "Indices de loyers propres à la Corse et à l'Outre-mer",
