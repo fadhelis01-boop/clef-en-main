@@ -15,7 +15,8 @@ function openBailleurForm(id){
     {n:'indivisaires', l:'Tous les propriétaires indivis (un par ligne : civilité, prénom, nom)', t:'textarea', v:b?b.indivisaires:'', h:'Chacun signe le bail, sauf mandat écrit donné à l\'un d\'eux. Un bail consenti par un seul indivisaire sans accord des autres peut être contesté.'},
     {n:'adresse', l:'Adresse', t:'text', v:b?b.adresse:'', req:true}, {n:'cp', l:'Code postal', t:'text', v:b?b.cp:'', col:2}, {n:'ville', l:'Ville', t:'text', v:b?b.ville:'', col:2},
     {n:'tel', l:'Téléphone portable', t:'text', v:b?b.tel:'', col:2}, {n:'email', l:'E-mail', t:'text', v:b?b.email:'', col:2},
-    {n:'iban', l:'IBAN pour recevoir les loyers (facultatif)', t:'text', v:b?b.iban:'', h:'Proposé par défaut dans les nouveaux baux et avis d\'échéance.'}],'bl'),
+    {n:'iban', l:'IBAN pour recevoir les loyers (facultatif)', t:'text', v:b?b.iban:'', h:'Proposé par défaut dans les nouveaux baux et avis d\'échéance.'},
+    {n:'monogramme', l:'Orner l\'en-tête de mes documents d\'un monogramme à mes initiales', t:'check', v:b?b.monogramme!==false:true, h:'Un sceau discret, dessiné à partir de vos initiales (ou de celles de la société), en haut à gauche de chaque courrier, quittance et acte.'}],'bl'),
     actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg);
       if(['physique','indivision'].includes(v.type) && !v.nom && !v.raison){ toast('Indiquez au moins un nom.'); return false; }
       if(['sci','morale'].includes(v.type) && !v.raison){ toast('Indiquez le nom de la société.'); return false; }

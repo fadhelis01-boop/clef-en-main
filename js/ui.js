@@ -291,7 +291,7 @@ function printReleve(bailId){
   const x=ctxBail(bailId); const c=compteLocatif(x.bail);
   let cumul=0; const evts=[]; c.lignes.filter(l=>l.due<=todayISO()).forEach(l=>evts.push({d:l.due, lib:l.label, debit:l.montant>0?l.montant:0, credit:l.montant<0?-l.montant:0}));
   c.paiements.forEach(p=>evts.push({d:p.date, lib:'Paiement '+(p.mode||''), debit:0, credit:num(p.montant)})); evts.sort((a,b)=>a.d.localeCompare(b.d));
-  const html=`<div class="docsheet"><div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${esc(nomsLocataires(x.bail))}<br>${esc(adresseBien(x.bien))}</div></div><h1>Relevé du compte locatif</h1><p class="small">Arrêté au ${fdate(todayISO())}</p>
+  const html=`<div class="docsheet">${papier(x,{nature:'Relevé de compte'})}<h1>Relevé du compte locatif</h1><p class="small">Arrêté au ${fdate(todayISO())}</p>
     <table><tr><th>Date</th><th>Libellé</th><th class="num">Dû</th><th class="num">Payé</th><th class="num">Solde</th></tr>${evts.map(e=>{ cumul=r2(cumul+e.debit-e.credit); return `<tr><td>${fdateCourt(e.d)}</td><td>${esc(e.lib)}</td><td class="num">${e.debit?eur(e.debit):''}</td><td class="num">${e.credit?eur(e.credit):''}</td><td class="num">${eur(cumul)}</td></tr>`; }).join('')}
     <tr class="tot"><td colspan="4">${c.solde>0?'Reste dû':'Solde'}</td><td class="num">${eur(c.solde)}</td></tr></table></div>`;
   previewDoc(html, 'Relevé de compte');
@@ -376,12 +376,12 @@ function scrLoyers(m){
     : '<div class="card empty"><p>Aucun loyer attendu ce mois-ci.</p></div>'}`;
 }
 function quittancesDuMois(mk){
-  let n=0; STATE.baux.forEach(b=>{ const l=etatMois(b,mk); if(l && l.etat==='paye' && !STATE.docs.some(d=>d.bailId===b.id && d.type==='quittance' && (d.data||{}).mois===mk)){ const x=ctxBail(b.id); const doc={id:uid('doc'), type:'quittance', bailId:b.id, bienId:b.bienId, ref:('QUI-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data:{mois:mk, apl:b.aplTiersPayant?num(b.aplMontant):''}, envois:[]}; doc.html=DOCS.quittance.gen(x, doc.data); upsert('docs', doc); n++; } });
+  let n=0; STATE.baux.forEach(b=>{ const l=etatMois(b,mk); if(l && l.etat==='paye' && !STATE.docs.some(d=>d.bailId===b.id && d.type==='quittance' && (d.data||{}).mois===mk)){ const x=ctxBail(b.id); const doc={id:uid('doc'), type:'quittance', bailId:b.id, bienId:b.bienId, ref:('QUI-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data:{mois:mk, apl:b.aplTiersPayant?num(b.aplMontant):''}, envois:[]}; x._ref=doc.ref; doc.html=DOCS.quittance.gen(x, doc.data); upsert('docs', doc); n++; } });
   toast(n? plural(n,'quittance')+' préparée(s) : envoyez-les depuis Courriers › Documents de chaque bien.' : 'Toutes les quittances du mois existent déjà.', 4500);
   if(n) go('courriers',{vue:'aenvoyer'});
 }
 function avisDuMois(mk){
-  let n=0; bauxEnCours().forEach(b=>{ if(!STATE.docs.some(d=>d.bailId===b.id && d.type==='avis_echeance' && (d.data||{}).mois===mk)){ const x=ctxBail(b.id); const doc={id:uid('doc'), type:'avis_echeance', bailId:b.id, bienId:b.bienId, ref:('AVI-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data:{mois:mk}, envois:[]}; doc.html=DOCS.avis_echeance.gen(x, doc.data); upsert('docs', doc); n++; } });
+  let n=0; bauxEnCours().forEach(b=>{ if(!STATE.docs.some(d=>d.bailId===b.id && d.type==='avis_echeance' && (d.data||{}).mois===mk)){ const x=ctxBail(b.id); const doc={id:uid('doc'), type:'avis_echeance', bailId:b.id, bienId:b.bienId, ref:('AVI-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data:{mois:mk}, envois:[]}; x._ref=doc.ref; doc.html=DOCS.avis_echeance.gen(x, doc.data); upsert('docs', doc); n++; } });
   toast(n? plural(n,'avis')+' préparé(s).' : 'Déjà préparés.'); if(n) go('courriers',{vue:'aenvoyer'});
 }
 
@@ -460,7 +460,7 @@ function exportCSV(an){
 }
 function printBilan(an){
   const bil=bilanAnnee(an); const bl=STATE.bailleurs[0]||{};
-  printHtml(`<div class="docsheet"><h1>Bilan locatif ${an}</h1><p>${esc(nomBailleur(bl))}</p><table><tr><th>Bien</th><th class="num">Loyers HC</th><th class="num">Charges</th><th class="num">Dépenses</th><th class="num">Récupérable</th></tr>${bil.biens.map(r=>`<tr><td>${esc(nomBien(r.bien))}</td><td class="num">${eur(r.loyers)}</td><td class="num">${eur(r.charges)}</td><td class="num">${eur(r.depenses)}</td><td class="num">${eur(r.recup)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="num">${eur(bil.tot.loyers)}</td><td class="num">${eur(bil.tot.charges)}</td><td class="num">${eur(bil.tot.depenses)}</td><td class="num">${eur(bil.tot.recup)}</td></tr></table>
+  printHtml(`<div class="docsheet">${papier({bl},{nature:'Bilan annuel '+an})}<h1>Bilan locatif ${an}</h1><table><tr><th>Bien</th><th class="num">Loyers HC</th><th class="num">Charges</th><th class="num">Dépenses</th><th class="num">Récupérable</th></tr>${bil.biens.map(r=>`<tr><td>${esc(nomBien(r.bien))}</td><td class="num">${eur(r.loyers)}</td><td class="num">${eur(r.charges)}</td><td class="num">${eur(r.depenses)}</td><td class="num">${eur(r.recup)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="num">${eur(bil.tot.loyers)}</td><td class="num">${eur(bil.tot.charges)}</td><td class="num">${eur(bil.tot.depenses)}</td><td class="num">${eur(bil.tot.recup)}</td></tr></table>
     ${bil.biens.map(r=>r.deps.length?`<h2>${esc(nomBien(r.bien))} — détail des dépenses</h2><table>${r.deps.map(d=>`<tr><td>${fdateCourt(d.date)}</td><td>${esc((CAT_DEPENSES[d.categorie]||{}).l)} ${esc(d.libelle||'')}</td><td class="num">${eur(d.montant)}</td></tr>`).join('')}</table>`:'').join('')}</div>`);
 }
 
@@ -550,7 +550,7 @@ function printEtatLocatif(){
   const bl=STATE.bailleurs[0]||{}; const t=todayISO();
   const rows=STATE.biens.filter(b=>b.statut!=='archive').map(bien=>{ const b=bailCourant(bien.id); const l=b?loyerA(b,t):null; const c=b&&b.statut!=='brouillon'?compteLocatif(b):null;
     return `<tr><td>${esc(adresseBien(bien))}<br><small>${esc(bien.type||'')} ${esc(bien.surface||'')} m² · DPE ${esc(dpeClasse(bien)||'—')}</small></td><td>${b?esc(TYPES_BAIL[b.type].court)+' depuis le '+fdateCourt(b.dateDebut)+(reconductible(b)?'<br><small>échéance '+fdateCourt(echeanceBail(b))+'</small>':''):'Libre'}</td><td class="num">${l?eur(l.loyerHC):'—'}</td><td class="num">${l?eur(l.charges):'—'}</td><td class="num">${b?eur(b.depot):'—'}</td><td class="num">${c?(c.solde>0.01?eur(c.solde):'à jour'):'—'}</td></tr>`; }).join('');
-  printHtml(`<div class="docsheet"><div class="letterhead"><div>${blocExp(bl)}</div><div class="right">Arrêté au ${fdate(t)}</div></div><h1>État locatif</h1>
+  printHtml(`<div class="docsheet">${papier({bl},{nature:'Arrêté au '+fdate(t)})}<h1>État locatif</h1>
     <table><tr><th>Logement</th><th>Bail</th><th class="num">Loyer HC</th><th class="num">Charges</th><th class="num">Dépôt</th><th class="num">Impayés</th></tr>${rows}</table>
     <p class="small">Document établi par le propriétaire à partir de ses registres de gestion, pour information (banque, notaire, acquéreur). Les données personnelles des locataires n'y figurent pas.</p>
     <div class="sigrow"><div class="sigbox">Fait le ${fdate(t)}<div class="line">Signature</div></div><div class="sigbox"></div></div></div>`);

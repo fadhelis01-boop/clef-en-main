@@ -13,20 +13,48 @@ async function renderDocHtml(doc){
   if(doc.html) return doc.html;
   const def=DOCS[doc.type]; const x=ctxBail(doc.bailId);
   if(!def || !x) return '<div class="docsheet"><p>Document introuvable.</p></div>';
-  try{ return def.gen(x, doc.data||{}); }catch(e){ console.error(e); return '<div class="docsheet"><p>Ce document ne peut pas être affiché.</p></div>'; }
+  try{ x._ref=doc.ref; return def.gen(x, doc.data||{}); }catch(e){ console.error(e); return '<div class="docsheet"><p>Ce document ne peut pas être affiché.</p></div>'; }
 }
+/* Pied de page repris sur chaque page : bailleur, logement, référence, pagination, paraphes (bail, actes). */
+function piedDoc(root){
+  const p=root && root.querySelector('.pied-data'); if(!p) return null;
+  return {g:p.dataset.g||'', d:p.dataset.d||'', paraphe:!!p.dataset.paraphe};
+}
+function cssChaine(s){ return '"'+String(s||'').replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ')+'"'; }
 async function printHtml(html){
   const pa=document.getElementById('printArea'); pa.innerHTML=html; await hydratePhotos(pa);
+  const p=piedDoc(pa); let st=document.getElementById('printPied');
+  if(!st){ st=document.createElement('style'); st.id='printPied'; document.head.appendChild(st); }
+  const box='font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:7.5pt;color:#6b6f74;';
+  st.textContent = p ? `@page{margin:14mm 12mm 17mm;
+    @bottom-left{content:${cssChaine(p.g)} "\\A" ${cssChaine(p.d)};white-space:pre;${box}text-align:left;vertical-align:top;padding-top:3mm}
+    ${p.paraphe?`@bottom-center{content:"Paraphes : ______  ______";${box}vertical-align:top;padding-top:3mm;white-space:nowrap}`:''}
+    @bottom-right{content:"Page " counter(page) " / " counter(pages);${box}text-align:right;vertical-align:top;padding-top:3mm}}` : '';
   setTimeout(()=>window.print(), 150);
 }
 async function pdfBlob(html){
   const lib=await loadPdfLib();
   const host=document.createElement('div'); host.className='pdfhost'; host.innerHTML=html; document.body.appendChild(host);
   await hydratePhotos(host);
+  const p=piedDoc(host);
   try{
-    return await lib().set({ margin:[12,12,14,12], image:{type:'jpeg', quality:0.85}, html2canvas:{scale:1.6, useCORS:true, backgroundColor:'#ffffff'},
-      jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css','legacy'], avoid:['tr','.sigrow','.photobox','h2','h3']} }).from(host.firstElementChild).outputPdf('blob');
+    return await lib().set({ margin:[12,12,17,12], image:{type:'jpeg', quality:0.85}, html2canvas:{scale:1.6, useCORS:true, backgroundColor:'#ffffff'},
+      jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css','legacy'], avoid:['tr','.sigrow','.photobox','h2','h3','.cartouche','.q-sign','.l-sign']} })
+      .from(host.firstElementChild).toPdf().get('pdf').then(pdf=>{ if(p) piedPdf(pdf, p); }).outputPdf('blob');
   } finally { host.remove(); }
+}
+function piedPdf(pdf, p){
+  const n=pdf.internal.getNumberOfPages(), W=pdf.internal.pageSize.getWidth(), H=pdf.internal.pageSize.getHeight();
+  const net=s=>String(s||'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...').replace(/[^\x00-\xFFŒœ€]/g,'');
+  for(let i=1;i<=n;i++){
+    pdf.setPage(i);
+    pdf.setDrawColor(156,124,74); pdf.setLineWidth(0.2); pdf.line(12, H-13.5, W-12, H-13.5);
+    pdf.setFont('times','normal'); pdf.setFontSize(7); pdf.setTextColor(107,111,116);
+    const g=pdf.splitTextToSize(net(p.g), W-24-40)[0]||'', d=pdf.splitTextToSize(net(p.d), W-24-40)[0]||'';
+    pdf.text(g, 12, H-10); pdf.text(d, 12, H-7);
+    pdf.text('Page '+i+' / '+n, W-12, H-10, {align:'right'});
+    if(p.paraphe){ pdf.text('Paraphes :', W-12-38, H-7); pdf.line(W-12-24, H-7, W-12, H-7); }
+  }
 }
 function docFileName(doc){
   const def=DOCS[doc.type]||{l:'document'}; const x=ctxBail(doc.bailId);
@@ -46,16 +74,35 @@ function actualiserRevision(doc){
   const d=doc.data||{}; if(doc.type!=='revision_irl' || !d.enAttente || d.applique) return;
   const t=todayISO(); if((d.dateLettre||doc.createdAt)>=t) return;
   if(d.effet<t){ d.effet=t; d.enRetard=true; }
-  d.dateLettre=t; const x=ctxBail(doc.bailId); if(x){ doc.html=DOCS.revision_irl.gen(x,d); upsert('docs', doc); }
+  d.dateLettre=t; const x=ctxBail(doc.bailId); if(x){ x._ref=doc.ref; doc.html=DOCS.revision_irl.gen(x,d); upsert('docs', doc); }
 }
 const isMobile = ()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
 
+/* E-mails : signature complète du bailleur et rappel du logement, du bail et de la pièce jointe. */
+function signatureMail(bl){
+  bl=bl||{};
+  return [nomBailleur(bl), qualiteBailleur(bl), estSociete(bl)&&bl.representant?'Représentée par '+bl.representant:'', adresseBailleur(bl), [bl.tel?'Tél. '+bl.tel:'', bl.email||''].filter(Boolean).join(' · ')].filter(s=>s&&s!=='—').join('\n');
+}
+function referenceMail(x, o){
+  o=o||{}; const b=x.bail||{}, T=TYPES_BAIL[b.type]||{l:'Bail'};
+  return ['———', x.bien?'Logement loué : '+adresseLogementComplete(x.bien):'', b.locataires&&b.locataires.length?'Locataire'+(b.locataires.length>1?'s':'')+' : '+nomsLocataires(b):'',
+    b.dateDebut?T.l+' du '+fdate(b.dateDebut)+(b.ref?' (réf. '+b.ref+')':''):'', o.pj?'Pièce jointe : '+o.pj+(o.ref?' (réf. '+o.ref+')':''):''].filter(Boolean).join('\n');
+}
+function habillerMail(x, t, o){
+  const nom=nomBailleur(x.bl); let c=String(t.c||'').replace(/\s+$/,'');
+  if(c.endsWith('\n'+nom)) c=c.slice(0, c.length-nom.length).replace(/\s+$/,'');
+  c+='\n\n'+signatureMail(x.bl)+'\n\n'+referenceMail(x, o);
+  let objet=String(t.o||''); const court=x.bien?adresseBien(x.bien,true):'';
+  if(court && !objet.includes(court)) objet+=' — '+court+(x.bien.ville?', '+x.bien.ville:'');
+  return {o:objet, c};
+}
 /* Fenêtre « Envoyer » d'un document enregistré */
 async function openEnvoi(docId){
   const doc=byId('docs', docId); if(!doc) return;
   try{ actualiserRevision(doc); }catch(e){ console.error(e); }
   const def=DOCS[doc.type]||{l:'Document'}; const x=ctxBail(doc.bailId); if(!x) return;
-  const mailTpl = def.mail ? def.mail(x, doc.data||{}) : {o:def.l, c:`Bonjour,\n\nVous trouverez ci-joint : ${def.l.toLowerCase()}.\n\nBien cordialement,\n${nomBailleur(x.bl)}`};
+  const mailTpl0 = def.mail ? def.mail(x, doc.data||{}) : {o:def.l, c:`Bonjour,\n\nVous trouverez ci-joint : ${def.l.toLowerCase()}.\n\nBien cordialement,\n${nomBailleur(x.bl)}`};
+  const mailTpl = habillerMail(x, mailTpl0, {pj:def.l, ref:doc.ref});
   const destMail = doc.data && doc.data.destEmail || (x.locs.map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
   const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Commissaire de justice'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
@@ -151,7 +198,7 @@ function saveDoc(type, x, data, openSend){
   if(x.bail.express && typeof expressAvantGen==='function'){ const r=expressAvantGen(type, x, data); if(r==='multi') return; }
   const doc={ id:uid('doc'), type, bailId:x.bail.id, bienId:x.bien.id, ref:(type.slice(0,3)+'-'+Date.now().toString(36)).toUpperCase(), createdAt:todayISO(), data, envois:[] };
   if(x.bail.express){ doc.express=true; doc.ficheId=x.bail.ficheId; doc.ficheSnap=expressSnapshot(x.bail.ficheId); }
-  try{ if(def.prepare) def.prepare(x, data); doc.html = def.gen(x, data); }catch(e){ console.error(e); toast('Erreur lors de la création du document.'); return; }
+  try{ x._ref=doc.ref; if(def.prepare) def.prepare(x, data); doc.html = def.gen(x, data); }catch(e){ console.error(e); toast('Erreur lors de la création du document.'); return; }
   upsert('docs', doc);
   if(def.after && !x.bail.express){ try{ def.after(x, data); }catch(e){ console.error(e); } }
   toast(x.bail.express?'Document enregistré dans « Courriers › Courrier rapide ».':'Document enregistré dans le dossier du bail.');
@@ -175,7 +222,7 @@ const MAILS = {
   difficulte:{l:'Proposer de l\'aide en cas de difficulté de paiement', f:x=>({o:'Votre situation — trouvons une solution', c:`Bonjour,\n\nJe constate un retard dans le paiement du loyer. Si vous traversez une difficulté, je préfère que nous en parlions pour trouver une solution (échéancier).\n\nVous pouvez aussi être aidé(e) par :\n- la CAF ou la MSA (aide au logement),\n- le Fonds de solidarité pour le logement (FSL) de votre département,\n- l'ADIL (conseil gratuit) : 0 805 160 075 ou www.anil.org.\n\nBien cordialement,\n${nomBailleur(x.bl)}`})}
 };
 function openMailType(bailId, key){
-  const x=ctxBail(bailId); const m=MAILS[key]; if(!x||!m) return; const t=m.f(x);
+  const x=ctxBail(bailId); const m=MAILS[key]; if(!x||!m) return; const t=habillerMail(x, m.f(x));
   openModal({title:'📧 '+m.l, wide:true, body:`<form onsubmit="return false">${formHtml([{n:'to', l:'Destinataire(s)', t:'text', v:x.locs.map(l=>l.email).filter(Boolean).join(',')},{n:'objet', l:'Objet', t:'text', v:t.o},{n:'corps', l:'Message (complétez les [crochets])', t:'textarea', rows:10, v:t.c}],'mt')}</form>`,
     actions:[{label:'Annuler'},{label:'Copier le texte', onClick:(c,bg)=>{ const v=formValues(bg); navigator.clipboard&&navigator.clipboard.writeText(v.corps).then(()=>toast('Texte copié.')); return false; }},
       {label:'Ouvrir ma messagerie', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg); if(/\[[^\]]+\]/.test(v.corps) && !confirm('Le message contient encore des [crochets] à compléter. Envoyer quand même ?')) return false; location.href='mailto:'+encodeURIComponent(v.to||'')+'?subject='+encodeURIComponent(v.objet)+'&body='+encodeURIComponent(v.corps); }}]});

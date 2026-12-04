@@ -142,6 +142,12 @@ t('Date au premier du mois : 1er', R_("fdate('2026-10-01')"), '1er octobre 2026'
 t('Bail : nom du bailleur sous sa signature', /Le bailleur<br>/.test(R_("DOCS.contrat_bail.gen(ctxBail('ba1'), {})")), true);
 t('Montants en toutes lettres', R_("[29520, 80000, 71, 91, 181, 200, 1001, 2000000, 760.5].map(eurosEnLettres)"), ['vingt-neuf mille cinq cent vingt euros','quatre-vingt mille euros','soixante et onze euros','quatre-vingt-onze euros','cent quatre-vingt-un euros','deux cents euros','mille un euros','deux millions d\'euros','sept cent soixante euros et cinquante centimes']);
 t('Acte de caution : mention de l\'article 2297', R_("(h=>/Je m'engage en qualité de caution/.test(h) && /vingt mille euros/.test(h) && /divise ses poursuites/.test(h) && !/ELAN/.test(h))(genCaution(ctxBail('ba1'), {garant:0, plafond:20000, duree:'determinee', dateFin:'2029-03-10'}))"), true);
+// papier à en-tête, quittance, adresse postale, e-mails
+t('Monogramme : initiales', R_("[initialesBailleur({prenom:'Claire', nom:'Durand'}), initialesBailleur({type:'sci', raison:'SCI Les Tilleuls du Parc'})]"), ['CD','TP']);
+t('Quittance : en-tête, logement, montant en lettres, pour acquit', R_("(()=>{ const x=ctxBail('ba1'); const h=DOCS.quittance.gen(x,{mois:'2026-08'}); return [/class=\"ent\"/.test(h), /Logement loué/.test(h), /Claire Durand/.test(h), /pied-data/.test(h), /Reçu de paiement|Pour acquit/.test(h)]; })()"), [true,true,true,true,true]);
+t('Adresse postale du locataire (AFNOR)', R_("(()=>{ const x=ctxBail('ba1'); x.bien.etage='2'; x.bien.porte='21'; const d=destLocataire(x); delete x.bien.etage; delete x.bien.porte; return d.adresse; })()"), 'Appartement 21, 2e étage<br>5 rue B<br>69004 LYON');
+t('E-mail habillé : signature, logement, objet', R_("(()=>{ const x=ctxBail('ba1'); const m=habillerMail(x,{o:'Votre attestation', c:'Bonjour,\\n\\nCi-joint.\\n\\nBien cordialement,\\n'+nomBailleur(x.bl)},{pj:'Attestation', ref:'ATT-1'}); return [m.o.includes('5 rue B'), (m.c.match(/Claire Durand/g)||[]).length, /Logement loué : 5 rue B/.test(m.c), /Pièce jointe : Attestation \\(réf. ATT-1\\)/.test(m.c)]; })()"), [true,1,true,true]);
+t('Lettre : en-tête, cartouche et référence', R_("(()=>{ const x=ctxBail('ba1'); x._ref='REL-1'; const h=DOCS.relance.gen(x,{}); delete x._ref; return [/ent-lettre/.test(h), /cartouche compact/.test(h), /Nos réf. : REL-1/.test(h)]; })()"), [true,true,true]);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];

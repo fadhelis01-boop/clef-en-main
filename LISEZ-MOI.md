@@ -87,6 +87,18 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.6.0 (papier à en-tête professionnel)
+
+- **Même en-tête sur tous les documents** (courriers, quittances, avis, actes, états des lieux, attestations, relevés, bilans) : monogramme à vos initiales (désactivable dans vos coordonnées), nom, qualité de bailleur, adresse, téléphone, e-mail, SIREN le cas échéant, puis la nature du document, sa référence et sa date.
+- **Cartouche du logement** sous l'en-tête : adresse complète du logement loué (étage, porte), locataires, bail et sa référence.
+- **Pied de page sur chaque page** imprimée ou en PDF : bailleur, logement, référence, « Page x / y », et zone de paraphes pour le bail, les actes et les états des lieux.
+- **Quittance** refondue : montant en chiffres et en toutes lettres, période exacte, détail loyer et charges, date et mode de paiement, « Pour acquit », mention de gratuité.
+- **Adresse du locataire** au format postal (norme AFNOR) : civilité, appartement et étage, voie, code postal et ville en capitales, pour l'enveloppe à fenêtre.
+- **Avis d'échéance** : IBAN, bénéficiaire et libellé de virement à indiquer.
+- **E-mails** : signature complète du bailleur et rappel du logement, du bail et de la pièce jointe ; l'adresse du logement est ajoutée à l'objet.
+- Aperçus lisibles sur téléphone, sans changer la mise en page A4 des PDF.
+- Les documents déjà enregistrés gardent leur présentation d'origine : ce sont des pièces datées.
+
 ## Nouveautés 2.5.4
 
 - **Signature du bail** : si l'étape « logement décent » du parcours n'est pas cochée, il faut certifier la décence du logement (décret n° 2002-120) avant de déclarer le bail signé. Les points non conformes du bail (dépôt trop élevé, clause interdite…) sont rappelés au même moment.

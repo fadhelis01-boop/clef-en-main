@@ -230,10 +230,41 @@ label.btn input[hidden]{display:none}
    ===================================================================================== */
 #printArea{display:none}
 .pdfhost{position:fixed;left:-10000px;top:0;width:794px;background:#fff}
-.docsheet{background:#fff;color:#1c1c1c;font-family:Georgia,"Times New Roman",serif;font-size:12.5px;line-height:1.55;padding:44px 50px;width:100%}
-.docsheet h1{font-size:19px;margin:0 0 6px;font-family:Georgia,serif} .docsheet h1 small{font-size:13px;font-weight:normal;display:block;margin-top:4px}
-.docsheet h2{font-size:14px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px;break-after:avoid;page-break-after:avoid}
-.docsheet h3{font-size:13px;margin:12px 0 4px;font-family:Georgia,serif}
+.docsheet{--encre:#1E2A38;--or:#9C7C4A;--velin:#FAF8F3;--filet:#DDD6C8;background:#fff;color:#1d232b;font-family:"Palatino Linotype","Book Antiqua",Palatino,"Iowan Old Style",Georgia,serif;font-size:12.5px;line-height:1.55;padding:40px 48px;width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.docsheet h1{font-size:20px;margin:4px 0 6px;font-family:inherit;font-weight:600;color:var(--encre);font-variant:small-caps;letter-spacing:.06em} .docsheet h1 small{font-size:13px;font-weight:normal;display:block;margin-top:4px;font-variant:normal;letter-spacing:0;font-style:italic;color:#555}
+.docsheet h2{font-size:13.5px;margin:20px 0 6px;border-bottom:1px solid var(--filet);padding-bottom:3px;break-after:avoid;page-break-after:avoid;color:var(--encre);font-variant:small-caps;letter-spacing:.05em}
+.docsheet h3{font-size:13px;margin:12px 0 4px;font-family:inherit;color:var(--encre)}
+/* papier à en-tête */
+.docsheet .ent{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.docsheet .ent-id{display:flex;gap:14px;align-items:center;min-width:0}
+.docsheet .mono{width:56px;height:56px;flex:none}
+.docsheet .ent-n{font-size:14.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--encre);line-height:1.25}
+.docsheet .ent-q{font-style:italic;color:var(--or);font-size:11px;margin:1px 0 3px}
+.docsheet .ent-c{font-size:10.5px;line-height:1.5;color:#4a4f55}
+.docsheet .ent-doc{text-align:right;font-size:10.5px;line-height:1.6;color:#4a4f55;flex:none;max-width:42%}
+.docsheet .ent-t{font-variant:small-caps;letter-spacing:.14em;font-size:12.5px;color:var(--or);font-weight:600}
+.docsheet .ent-dest{margin-top:4px;font-style:italic}
+.docsheet .filet{height:3px;border-top:1.5px solid var(--encre);border-bottom:.6px solid var(--or);margin:12px 0 16px}
+.docsheet .cartouche{display:flex;border:1px solid var(--filet);border-left:3px solid var(--or);background:var(--velin);margin:0 0 18px;break-inside:avoid;page-break-inside:avoid}
+.docsheet .cartouche>div{flex:1 1 0;padding:7px 11px;font-size:11px;line-height:1.4;border-left:1px solid var(--filet);min-width:0}
+.docsheet .cartouche>div:first-child{flex:1.7 1 0;border-left:0}
+.docsheet .cartouche span{display:block;font-variant:small-caps;letter-spacing:.12em;font-size:10px;color:var(--or);font-weight:600}
+.docsheet .cartouche small{display:block;color:#6b6f74;font-size:10px;margin-top:1px}
+.docsheet .cartouche.compact{margin:6px 0 16px}
+.docsheet .cartouche.compact>div{padding:5px 10px;font-size:10.5px}
+.preview{container-type:inline-size}
+@container (max-width:620px){
+  .docsheet{padding:22px 16px}
+  .docsheet .ent{flex-direction:column;gap:8px} .docsheet .ent-doc{text-align:left;max-width:none}
+  .docsheet .cartouche{flex-direction:column} .docsheet .cartouche>div{border-left:0;border-top:1px solid var(--filet)} .docsheet .cartouche>div:first-child{border-top:0}
+  .lettre .l-dest,.lettre .l-sign,.docsheet .q-sign{margin-left:30%}
+}
+/* quittance */
+.docsheet.quittance h1{text-align:center;font-size:23px;margin-top:10px}
+.docsheet .q-periode{text-align:center;font-style:italic;color:#555;margin:0 0 14px}
+.docsheet .q-sign{margin:22px 0 0 55%;break-inside:avoid;page-break-inside:avoid;font-size:12px}
+.docsheet .q-acquit{margin-top:10px;font-style:italic}
+.docsheet .q-nom{margin-top:52px;border-top:1px solid #999;padding-top:4px;font-size:11px}
 .docsheet .cadre{border:1.5px solid #444;padding:10px 14px;margin:8px 0 14px;font-style:italic}
 .docsheet p{margin:6px 0} .docsheet ul{margin:6px 0;padding-left:20px}
 .docsheet .center{text-align:center} .docsheet .small{font-size:10.5px;color:#444}
@@ -254,7 +285,9 @@ label.btn input[hidden]{display:none}
 .docsheet ul.checks li::before{content:none}
 /* lettre : adresse destinataire placée pour une enveloppe à fenêtre DL (fenêtre à droite, ~45 mm du haut) */
 .lettre .l-exp{font-size:11.5px;line-height:1.45;min-height:95px}
-.lettre .l-dest{margin-left:52%;margin-top:6px;min-height:80px;font-size:12.5px;line-height:1.45}
+.lettre .ent-lettre{min-height:64px}
+.lettre .l-dest{margin-left:52%;margin-top:4px;min-height:80px;font-size:12.5px;line-height:1.45}
+.lettre .l-vref{font-size:10.5px;color:#555;margin-bottom:2px}
 .lettre .l-date{text-align:right;margin:18px 0 8px}
 .lettre .l-envoi{font-weight:bold;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em;margin-bottom:6px}
 .lettre .l-objet{margin:10px 0 2px}

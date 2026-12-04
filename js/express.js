@@ -74,7 +74,7 @@ function expressAvantGen(type, x, d, apercu){
 function saveDocSilencieux(type, x, data){
   expressAvantGen(type, x, data, true);
   const doc={ id:uid('doc'), type, bailId:x.bail.id, bienId:x.bien.id, ref:(type.slice(0,3)+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)).toUpperCase(), createdAt:todayISO(), data, envois:[], express:true, ficheId:x.bail.ficheId, ficheSnap:expressSnapshot(x.bail.ficheId) };
-  const def=DOCS[type]; if(def.prepare) def.prepare(x,data); doc.html=def.gen(x,data); upsert('docs', doc); return doc;
+  const def=DOCS[type]; x._ref=doc.ref; if(def.prepare) def.prepare(x,data); doc.html=def.gen(x,data); upsert('docs', doc); return doc;
 }
 
 /* ---- champs requis selon le document ---- */

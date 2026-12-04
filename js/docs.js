@@ -13,22 +13,75 @@ function villeSignature(x){ return x.bail.lieuSignature || x.bl.ville || x.bien.
 function adresseBailleur(bl){ return [bl.adresse, [bl.cp, bl.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '); }
 function destLocataire(x){
   const nouvelle = x.bail.fin && x.bail.fin.adresseNouvelle && ['sortie','termine'].includes(x.bail.statut);
-  return {nom:nomsLocataires(x.bail), adresse: nouvelle ? esc(x.bail.fin.adresseNouvelle) : esc(adresseBien(x.bien,true))+'<br>'+esc((x.bien.cp||'')+' '+(x.bien.ville||''))};
+  // Adresse postale selon la norme AFNOR XPZ 10-011 : appartement et étage, puis bâtiment, puis voie, puis code postal et ville.
+  const bi=x.bien||{};
+  const lignes=[ [bi.porte?'Appartement '+bi.porte:'', etageTexte(bi.etage)].filter(Boolean).join(', '), bi.complement||'', bi.adresse||'', [bi.cp,(bi.ville||'').toUpperCase()].filter(Boolean).join(' ') ].filter(Boolean);
+  const noms=(x.bail.locataires||[]).map(nomPersonne).join(' et ') || nomsLocataires(x.bail);
+  return {nom:noms, adresse: nouvelle ? esc(x.bail.fin.adresseNouvelle).replace(/\n/g,'<br>') : lignes.map(esc).join('<br>')};
 }
 function blocExp(bl){
   return `<b>${esc(nomBailleur(bl))}</b>${(bl.type==='sci'||bl.type==='morale')&&bl.representant?'<br>représentée par '+esc(bl.representant):''}<br>${esc(bl.adresse||'')}<br>${esc([bl.cp,bl.ville].filter(Boolean).join(' '))}${bl.tel?'<br>Tél. '+esc(bl.tel):''}${bl.email?'<br>'+esc(bl.email):''}${bl.siret?'<br>SIREN/SIRET '+esc(bl.siret):''}`;
 }
+/* ---- Papier à en-tête commun : monogramme, identité du bailleur, cartouche du logement, pied de page ---- */
+function estSociete(bl){ return bl.type==='sci'||bl.type==='morale'; }
+function initialesBailleur(bl){
+  const ini=w=>(w||'').trim().charAt(0);
+  if(estSociete(bl) || (bl.type==='indivision' && bl.raison && !bl.nom)){
+    const mots=String(bl.raison||'').replace(/^\s*(SCI|SARL|SAS|SASU|SA|EURL|SNC)\b\.?\s*/i,'').split(/[\s'’-]+/).filter(m=>m && !/^(les?|la|des?|du|et|d|l|en|aux?)$/i.test(m));
+    return (mots.slice(0,2).map(ini).join('') || ini(bl.raison) || '').toUpperCase();
+  }
+  return (ini(bl.prenom)+ini(bl.nom)).toUpperCase() || ini(bl.raison).toUpperCase();
+}
+function monogramme(bl){
+  if(!bl || bl.monogramme===false) return '';
+  const ini=initialesBailleur(bl); if(!ini) return '';
+  const fs=ini.length>2?17:ini.length===2?22:26;
+  return `<svg class="mono" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><circle cx="32" cy="32" r="30.5" fill="none" stroke="#1E2A38" stroke-width="1.3"/><circle cx="32" cy="32" r="27" fill="none" stroke="#9C7C4A" stroke-width=".6"/><text x="32" y="${32+fs*0.34}" text-anchor="middle" font-family="Palatino Linotype, Book Antiqua, Palatino, Georgia, serif" font-style="italic" font-size="${fs}" fill="#1E2A38">${esc(ini)}</text></svg>`;
+}
+function qualiteBailleur(bl){ return bl.type==='sci'?'Société civile immobilière, bailleur':bl.type==='morale'?'Bailleur personne morale':bl.type==='indivision'?'Propriétaires bailleurs en indivision':'Propriétaire bailleur'; }
+function lignesBailleur(bl){
+  return [ estSociete(bl)&&bl.representant?'Représentée par '+bl.representant:'', bl.adresse||'', [bl.cp,bl.ville].filter(Boolean).join(' '),
+    [bl.tel?'Tél. '+bl.tel:'', bl.email||''].filter(Boolean).join('  ·  '), bl.siret?'SIREN / SIRET '+bl.siret:'' ].filter(Boolean);
+}
+function etageTexte(e){ const s=String(e||'').trim(); if(!s) return ''; if(/^0$|^rdc$|rez/i.test(s)) return 'rez-de-chaussée'; if(/^\d+$/.test(s)) return s==='1'?'1er étage':s+'e étage'; return /étage/i.test(s)?s:'étage '+s; }
+function adresseLogementComplete(bien){
+  if(!bien) return '—';
+  return [bien.adresse, bien.complement, etageTexte(bien.etage), bien.porte?'porte '+bien.porte:'', [bien.cp,bien.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+}
+// En-tête : identité du bailleur à gauche, nature du document, référence et date à droite.
+function enTete(x, o){
+  o=o||{}; const bl=x.bl||{};
+  const droite = o.lettre ? '' : `<div class="ent-doc">${o.nature?`<div class="ent-t">${esc(o.nature)}</div>`:''}${o.ref?`<div>Réf. ${esc(o.ref)}</div>`:''}${o.date!==false?`<div>${esc(o.lieu||(x.bail?villeSignature(x):bl.ville||''))}${(o.lieu||(x.bail?villeSignature(x):bl.ville))?', le ':'Le '}${fdate(o.date||todayISO())}</div>`:''}${o.dest?`<div class="ent-dest">À l'attention de : ${esc(o.dest)}</div>`:''}</div>`;
+  return `<header class="ent${o.lettre?' ent-lettre':''}"><div class="ent-id">${monogramme(bl)}<div><div class="ent-n">${esc(nomBailleur(bl))}</div><div class="ent-q">${qualiteBailleur(bl)}</div><div class="ent-c">${lignesBailleur(bl).map(esc).join('<br>')}</div></div></div>${droite}</header><div class="filet"></div>`;
+}
+// Cartouche : le logement loué, le ou les locataires, le bail.
+function cartouche(x, o){
+  if(!x.bail || !x.bien) return '';
+  o=o||{}; const b=x.bail, bi=x.bien; const n=(b.locataires||[]).length;
+  const desc=[bi.type, estMeuble(b)?'meublé':'non meublé', bi.surface?String(bi.surface).replace('.',',')+' m²':'', bi.pieces?bi.pieces+' pièce'+(num(bi.pieces)>1?'s':''):''].filter(Boolean).join(' · ');
+  const T=TYPES_BAIL[b.type]||{l:'Bail'};
+  return `<div class="cartouche${o.compact?' compact':''}"><div><span>Logement loué</span>${esc(adresseLogementComplete(bi))}${!o.compact&&desc?`<small>${esc(desc)}</small>`:''}</div><div><span>Locataire${n>1?'s':''}</span>${esc((b.locataires||[]).map(nomPersonne).join(', ')||'—')}</div><div><span>Bail</span>${esc(T.l)}${b.dateDebut?' du '+fdate(b.dateDebut):''}${b.ref?`<small>Réf. ${esc(b.ref)}</small>`:''}</div></div>`;
+}
+// Données du pied de page, reprises à l'impression et dans le PDF sur chaque page.
+function piedData(x, o){
+  o=o||{}; const bl=x.bl||{};
+  const g=[nomBailleur(bl), adresseBailleur(bl)].filter(s=>s&&s!=='—').join(' · ');
+  const d=[x.bien?'Logement : '+adresseLogementComplete(x.bien):'', o.ref?'Réf. '+o.ref:''].filter(Boolean).join(' · ');
+  return `<div class="pied-data" hidden data-g="${esc(g)}" data-d="${esc(d)}"${o.paraphe?' data-paraphe="1"':''}></div>`;
+}
+function papier(x, o){ o=Object.assign({ref:x._ref}, o||{}); return enTete(x,o) + (o.cartouche===false?'':cartouche(x,o)) + piedData(x,o); }
 const ENVOIS = {lrar:'Lettre recommandée avec accusé de réception', simple:'Lettre simple', main:'Remise en main propre contre émargement', mail:'Envoi par courrier électronique', cj:'Acte de commissaire de justice'};
 function envoiField(def, choix){ return {n:'envoi', l:'Comment l\'envoyer ?', t:'select', v:def, o:(choix||['lrar','simple','main','mail']).map(k=>[k,ENVOIS[k]]), h: def==='lrar'?'La lettre recommandée avec accusé de réception (ou la remise en main propre contre signature) vous donne une preuve datée : indispensable en cas de litige.':''}; }
 function lettre(x, o){
   const d = o.dest || destLocataire(x);
   return `<div class="docsheet lettre">
-    <div class="l-exp">${blocExp(x.bl)}</div>
+    ${enTete(x,{lettre:true})}${piedData(x,{ref:o.ref||x._ref})}
     <div class="l-dest">${esc(d.nom)}<br>${d.adresse}</div>
     <div class="l-date">${esc(villeSignature(x))}, le ${fdate(o.date||todayISO())}</div>
     ${o.envoi && o.envoi!=='simple' && o.envoi!=='mail' ? `<div class="l-envoi">${ENVOIS[o.envoi]}${o.envoi==='lrar'?' n° ______________':''}</div>`:''}
+    ${(o.ref||x._ref)?`<div class="l-vref">Nos réf. : ${esc(o.ref||x._ref)}</div>`:''}
     <div class="l-objet"><b>Objet :</b> ${o.objet}</div>
-    <div class="l-ref">Logement : ${esc(adresseBien(x.bien))} — Bail du ${fdate(x.bail.dateDebut)}${x.bail.ref?' (réf. '+esc(x.bail.ref)+')':''}</div>
+    ${cartouche(x,{compact:true})}
     <div class="l-corps">${o.politesseDebut===false?'':'<p>'+(o.civ||'Madame, Monsieur,')+'</p>'}${o.corps}
       <p>${o.politesse||'Je vous prie d\'agréer, Madame, Monsieur, l\'expression de mes salutations distinguées.'}</p></div>
     <div class="l-sign">${esc(nomBailleur(x.bl))}${(x.bl.type==='sci'||x.bl.type==='morale')&&x.bl.representant?'<br>'+esc(x.bl.representant):''}<div class="sigspace">Signature</div></div>
@@ -79,7 +132,7 @@ function genBail(x){
     bail.type==='vide' || bail.type==='meuble' ? 'Grille de vétusté (si convenue entre les parties)' : null,
     'Attestation d\'assurance du locataire contre les risques locatifs (à fournir à la remise des clés)'
   ].filter(Boolean);
-  return `<div class="docsheet bail">
+  return `<div class="docsheet bail">${papier(x,{nature:'Contrat de location', ref:bail.ref||x._ref, cartouche:false, paraphe:true, date:false})}
   <h1 class="center">Contrat de location<br><small>${meuble?'Logement meublé':'Logement nu'} — usage de résidence principale${bail.type==='mobilite'?' — BAIL MOBILITÉ':''}${bail.type==='etudiant'?' — location à un étudiant (9 mois)':''}</small></h1>
   <p class="small center">Soumis au titre Ier${meuble?' bis':''}${bail.type==='mobilite'?' ter':''} de la loi n° 89-462 du 6 juillet 1989 tendant à améliorer les rapports locatifs. Établi selon le contrat type défini par le décret n° 2015-587 du 29 mai 2015${ver==='2026-10'?', dans sa rédaction issue du décret n° 2026-596 du 6 juillet 2026':''}.</p>
   <p class="small">Modalités d'application du contrat : le régime de droit commun en matière de baux d'habitation est défini principalement par la loi n° 89-462 du 6 juillet 1989. L'ensemble de ces dispositions étant d'ordre public, elles s'imposent aux parties qui, en principe, ne peuvent pas y renoncer.</p>
@@ -208,7 +261,7 @@ function genCaution(x, d){
   const g=(x.garants||[])[num(d.garant)||0] || {};
   const {bail}=x; const loyer=num(bail.loyerHC), ch=num(bail.charges);
   const indet = d.duree==='indeterminee';
-  return `<div class="docsheet bail">
+  return `<div class="docsheet bail">${papier(x,{nature:'Acte de cautionnement', paraphe:true, date:false})}
   <h1 class="center">Acte de cautionnement<br><small>${d.solidaire!==false?'Caution solidaire':'Caution simple'} — bail d'habitation</small></h1>
   <p><b>La caution :</b> ${esc(nomPersonne(g))}${g.dateNaissance?', née le '+fdate(g.dateNaissance):''}, demeurant ${esc(g.adresse||'—')}.</p>
   <p><b>Le bailleur (créancier) :</b> ${esc(nomBailleur(x.bl))}, ${esc(adresseBailleur(x.bl))}.</p>
@@ -238,7 +291,7 @@ function genCaution(x, d){
 /* ---- Récépissé de remise des annexes ---- */
 function genRemiseAnnexes(x, d){
   const items = (d.items||'').split('\n').filter(Boolean);
-  return `<div class="docsheet">
+  return `<div class="docsheet">${papier(x,{nature:'Récépissé', date:d.date})}
   <h1>Récépissé de remise des documents annexés au bail</h1>
   <p>Je soussigné(e) ${esc(nomsLocataires(x.bail))}, locataire du logement situé ${esc(adresseBien(x.bien))}, reconnais avoir reçu de ${esc(nomBailleur(x.bl))}, le ${fdate(d.date)}, les documents suivants :</p>
   <ul class="checks">${items.map(i=>'<li>☐ '+esc(i)+'</li>').join('')}</ul>
@@ -260,7 +313,7 @@ function genEtatLieux(x, d, sens){
   }).join('');
   const meuble=estMeuble(x.bail);
   const inv = meuble && d.inventaire ? `<h2>Inventaire et état du mobilier</h2><table><tr><th>Équipement</th><th>Qté</th><th>État</th><th>Observations</th></tr>${d.inventaire.map(i=>`<tr${i.entree&&i.entree!==i.etat?' class="diff"':''}><td>${esc(i.label)}${i.entree&&i.entree!==i.etat?' <small>(entrée : '+esc(i.entree)+')</small>':''}</td><td>${esc(i.qte||'')}</td><td>${esc(i.etat||'')}</td><td>${esc(i.obs||'')}</td></tr>`).join('')}</table>`:'';
-  return `<div class="docsheet">
+  return `<div class="docsheet">${papier(x,{nature:sens==='sortie'?'État des lieux de sortie':'État des lieux d\'entrée', paraphe:true, date:d.date})}
   <h1>État des lieux ${sens==='sortie'?'de sortie':'d\'entrée'}${meuble?' et inventaire du mobilier':''}</h1>
   <p class="small">Établi contradictoirement entre les parties (article 3-2 de la loi du 6 juillet 1989, décret n° 2016-382 du 30 mars 2016).</p>
   <table>
@@ -295,25 +348,27 @@ function genQuittance(x, d){
   const integral = ligne.reste<=0.005 && ligne.montant>0;
   const apl = num(d.apl);
   const loc = nomsLocataires(x.bail);
+  const numero = 'Q-'+d.mois+(x.bail.ref?'-'+x.bail.ref:'');
+  const periode = `du ${fdate(ligne.debut)} au ${fdate(ligne.fin)}`;
+  const signe = `<div class="q-sign"><div>Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}</div><div class="q-acquit">${integral?'Pour acquit,':'Le bailleur,'}</div><div class="q-nom">${esc(nomBailleur(x.bl))}${estSociete(x.bl)&&x.bl.representant?'<br><small>'+esc(x.bl.representant)+'</small>':''}</div></div>`;
   if(!integral){
-    return `<div class="docsheet">
-      <div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${esc(loc)}<br>${esc(adresseBien(x.bien))}</div></div>
-      <h1>Reçu de paiement partiel</h1><p class="small">Période : ${monthLabel(d.mois)}</p>
-      <p>Je soussigné(e) ${esc(nomBailleur(x.bl))} reconnais avoir reçu de ${esc(loc)} la somme de <b>${eur(ligne.paye)}</b> à valoir sur le loyer et les charges de ${monthLabel(d.mois)}, dont le montant total est de ${eur(ligne.montant)}.</p>
+    return `<div class="docsheet quittance">${papier(x,{nature:'Reçu de paiement', ref:x._ref||numero})}
+      <h1>Reçu de paiement partiel</h1><p class="q-periode">Période ${periode}</p>
+      <p>Je soussigné(e) <b>${esc(nomBailleur(x.bl))}</b>, bailleur du logement désigné ci-dessus, reconnais avoir reçu de <b>${esc(loc)}</b> la somme de <b>${eur(ligne.paye)}</b> (${eurosEnLettres(ligne.paye)}) à valoir sur le loyer et les charges de ${monthLabel(d.mois)}, dont le montant total est de ${eur(ligne.montant)}.</p>
       ${tableau([['Loyer hors charges dû', eur(ligne.loyerHC)], ['Charges dues', eur(ligne.charges)], ['Total dû', eur(ligne.montant)], ['Montant reçu', eur(ligne.paye)]], ['Reste à payer', eur(ligne.reste)])}
+      ${ligne.payeLe?`<p class="small">Paiement reçu le ${fdate(d.datePaiement||ligne.payeLe)}${(d.modePaiement||ligne.mode)?' — mode : '+esc(d.modePaiement||ligne.mode):''}.</p>`:''}
       <div class="legal">Ce document n'est pas une quittance : en cas de paiement partiel, le bailleur délivre un reçu (article 21 de la loi du 6 juillet 1989). La quittance sera remise après paiement intégral.</div>
-      <div class="sigrow"><div class="sigbox">Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}<div class="line">${esc(nomBailleur(x.bl))}</div></div><div class="sigbox"></div></div>
+      ${signe}
     </div>`;
   }
-  return `<div class="docsheet">
-    <div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${esc(loc)}<br>${esc(adresseBien(x.bien))}</div></div>
-    <h1>Quittance de loyer</h1><p class="small">Période du ${fdate(ligne.debut)} au ${fdate(ligne.fin)}</p>
-    <p>Je soussigné(e) ${esc(nomBailleur(x.bl))}, propriétaire du logement désigné ci-dessus, déclare avoir reçu de ${esc(loc)} la somme de <b>${eur(ligne.montant)}</b> au titre du paiement du loyer et des charges pour la période de ${monthLabel(d.mois)}, et lui en donne quittance, sous réserve de tous mes droits.</p>
+  return `<div class="docsheet quittance">${papier(x,{nature:'Quittance de loyer', ref:x._ref||numero})}
+    <h1>Quittance de loyer</h1><p class="q-periode">Période ${periode}</p>
+    <p>Je soussigné(e) <b>${esc(nomBailleur(x.bl))}</b>, bailleur du logement désigné ci-dessus, déclare avoir reçu de <b>${esc(loc)}</b> la somme de <b>${eur(ligne.montant)}</b> (${eurosEnLettres(ligne.montant)}) au titre du loyer et des charges de la période ${periode}, et lui en donne quittance, sous réserve de tous mes droits.</p>
     ${tableau([['Loyer hors charges', eur(ligne.loyerHC)], [(x.bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'), eur(ligne.charges)]].concat(apl?[['dont aide au logement versée directement au bailleur (CAF/MSA)', eur(apl)],['dont part payée par le locataire', eur(ligne.montant-apl)]]:[]), ['Total payé', eur(ligne.montant)])}
     ${detailChargesHtml(x.bail, ligne.charges)}
     ${ligne.payeLe?`<p class="small">Paiement reçu le ${fdate(d.datePaiement||ligne.payeLe)}${(d.modePaiement||ligne.mode)?' — mode : '+esc(d.modePaiement||ligne.mode):''}.</p>`:''}
-    <div class="legal">Quittance délivrée gratuitement (article 21 de la loi n° 89-462 du 6 juillet 1989). Le paiement de cette période ne présume pas du paiement des termes antérieurs.</div>
-    <div class="sigrow"><div class="sigbox">Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}<div class="line">${esc(nomBailleur(x.bl))}</div></div><div class="sigbox"></div></div>
+    ${signe}
+    <div class="legal">Quittance délivrée gratuitement (article 21 de la loi n° 89-462 du 6 juillet 1989). Elle vaut reçu des sommes indiquées pour la période mentionnée ; le paiement de cette période ne présume pas du paiement des termes antérieurs. À conserver par le locataire : elle justifie du paiement du loyer (aides au logement, recherche d'un nouveau logement).</div>
   </div>`;
 }
 
@@ -357,7 +412,10 @@ const DOCS = {
     f:(x,p)=>[ {n:'mois', l:'Mois', t:'select', v:p.mois||monthKey(addMonths(todayISO(),1)), o:moisOptions(x.bail)}, ...(x.bail.express?[{n:'soldeAnterieur', l:'Solde antérieur restant dû (€, facultatif)', t:'number', v:'', h:'Négatif pour une avance en faveur du locataire.'}]:[]) ],
     gen:(x,d)=>{ const l=etatMois(x.bail,d.mois)||echeancesBail(x.bail, monthLast(d.mois)).find(e=>e.key===d.mois)||{}; const c=compteLocatif(x.bail, addDays(l.due||monthFirst(d.mois),-1)); const solde=c.solde;
       return lettre(x,{envoi:'simple', politesseDebut:false, objet:'Avis d\'échéance — '+monthLabel(d.mois), corps:`${tableau([['Loyer hors charges', eur(l.loyerHC)],[(x.bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'), eur(l.charges)]].concat(Math.abs(solde)>0.01?[[solde>0?'Solde antérieur restant dû':'Avance / crédit en votre faveur', eur(solde)]]:[]), ['Total à payer avant le '+fdate(l.due), eur(r2(num(l.montant)+(solde||0)))])}
-        ${detailChargesHtml(x.bail, l.charges)}<p>Règlement par ${esc(x.bail.modePaiement||'virement')}${x.bail.iban?' — IBAN : '+esc(x.bail.iban):''}.</p>`, legal:'Cet avis n\'est pas une quittance. La quittance est délivrée gratuitement après paiement intégral.', politesse:'Avec mes salutations.'}); },
+        ${detailChargesHtml(x.bail, l.charges)}${(()=>{ const mode=x.bail.modePaiement||'virement'; const iban=x.bail.iban||x.bl.iban||''; const lib='LOYER '+d.mois+' '+String(((x.bail.locataires||[])[0]||{}).nom||'').toUpperCase();
+          return /virement/i.test(mode)
+            ? `<div class="cartouche compact"><div><span>Règlement par virement</span>${iban?'IBAN '+esc(iban.replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim()):'Coordonnées bancaires communiquées avec le bail'}${x.bl&&nomBailleur(x.bl)!=='—'?`<small>Bénéficiaire : ${esc(nomBailleur(x.bl))}</small>`:''}</div><div><span>Libellé à indiquer</span>${esc(lib.trim())}</div></div>`
+            : `<p>Règlement par ${esc(mode)}${/ch[eè]que/i.test(mode)?' à l\'ordre de '+esc(nomBailleur(x.bl)):''}.</p>`; })()}`, legal:'Cet avis n\'est pas une quittance. La quittance est délivrée gratuitement après paiement intégral.', politesse:'Avec mes salutations.'}); },
     mail:(x,d)=>({o:'Loyer de '+monthLabel(d.mois), c:`Bonjour,\n\nVoici l'avis d'échéance pour le loyer de ${monthLabel(d.mois)} : ${eur(totalMensuel(x.bail))}, à régler le ${x.bail.jourPaiement||1}.\n\nBien cordialement,\n${nomBailleur(x.bl)}`}) },
   quittance: { l:'Quittance de loyer', g:'mois', ic:'🧾', envoi:'mail', d:'Après paiement complet. Reçu automatique si le paiement est partiel.',
     f:(x,p)=>[ {n:'mois', l:'Mois', t:'select', v:p.mois||monthKey(todayISO()), o:moisOptions(x.bail)},
@@ -421,7 +479,7 @@ const DOCS = {
   echeancier: { l:'Plan d\'apurement (échéancier amiable)', g:'incident', ic:'🗓️', envoi:'main', d:'Accord écrit pour rembourser la dette en plusieurs fois.',
     f:(x)=>{ const c=compteLocatif(x.bail); return [ {n:'montant', l:'Dette totale (€)', t:'number', v:c.solde>0?c.solde:'', req:true, col:3}, {n:'nb', l:'Nombre de mensualités', t:'number', v:6, col:3}, {n:'debut', l:'Première mensualité le', t:'date', v:monthFirst(nextMonthKey(monthKey(todayISO()))), col:3} ]; },
     gen:(x,d)=>{ const n=Math.max(1,num(d.nb)); const m=r2(num(d.montant)/n); const rows=[]; for(let i=0;i<n;i++) rows.push([fdate(addMonths(d.debut,i)), eur(i===n-1? r2(num(d.montant)-m*(n-1)) : m)]);
-      return `<div class="docsheet"><h1>Protocole d'accord — plan d'apurement de la dette locative</h1>
+      return `<div class="docsheet">${papier(x,{nature:'Protocole d\'accord', paraphe:true})}<h1>Protocole d'accord — plan d'apurement de la dette locative</h1>
       <p>Entre ${esc(nomBailleur(x.bl))}, bailleur, et ${esc(nomsLocataires(x.bail))}, locataire du logement situé ${esc(adresseBien(x.bien))}.</p>
       <p>Les parties constatent qu'à la date du ${fdate(todayISO())}, le locataire reste devoir la somme de <b>${eur(d.montant)}</b> au titre des loyers et charges.</p>
       <p>Le locataire s'engage à régler cette dette <b>en plus du loyer courant</b>, selon l'échéancier suivant :</p>${tableau(rows,['Total', eur(d.montant)])}
@@ -454,7 +512,7 @@ const DOCS = {
     gen:(x,d)=>lettre(x,{envoi:d.envoi, objet:'Votre demande : '+esc(d.demande), corps:{accord:`<p>J'ai bien reçu votre demande concernant : ${esc(d.demande)}. Cette réparation m'incombe : ${esc(d.detail||'je vous recontacte très vite pour fixer l\'intervention')}.</p>`, locative:`<p>J'ai bien reçu votre demande concernant : ${esc(d.demande)}. Il s'agit d'une réparation locative ou d'un entretien courant à la charge du locataire, selon la liste du décret n° 87-712 du 26 août 1987. ${esc(d.detail||'')}</p><p>Je reste disponible pour vous indiquer un artisan si besoin.</p>`, visite:`<p>J'ai bien reçu votre demande concernant : ${esc(d.demande)}. Afin de déterminer les travaux nécessaires, je vous propose de passer constater sur place : ${esc(d.detail||'merci de m\'indiquer vos disponibilités')}.</p>`}[d.reponse]}) },
   avenant: { l:'Avenant au bail', g:'incident', ic:'✍️', envoi:'main', d:'Modifier le bail d\'un commun accord (colocataire, charges, durée mobilité…).',
     f:()=>[ {n:'objet', l:'Objet de l\'avenant', t:'text', req:true, ph:'Ex. : départ d\'un colocataire et entrée de …'}, {n:'texte', l:'Clauses modifiées', t:'textarea', rows:6, req:true}, {n:'effet', l:'Date d\'effet', t:'date', v:todayISO()} ],
-    gen:(x,d)=>`<div class="docsheet bail"><h1 class="center">Avenant au contrat de location</h1>
+    gen:(x,d)=>`<div class="docsheet bail">${papier(x,{nature:'Avenant au bail', paraphe:true})}<h1 class="center">Avenant au contrat de location</h1>
       <p>Entre ${esc(nomBailleur(x.bl))}, bailleur, et ${esc(nomsLocataires(x.bail))}, locataire(s), concernant le bail du logement situé ${esc(adresseBien(x.bien))}, prenant effet le ${fdate(x.bail.dateDebut)}.</p>
       <h2>Objet</h2><p>${esc(d.objet)}</p><h2>Modifications</h2><p>${esc(d.texte).replace(/\n/g,'<br>')}</p>
       <p>Date d'effet : ${fdate(d.effet)}. Toutes les autres clauses du bail demeurent inchangées.</p>
@@ -520,7 +578,7 @@ const DOCS = {
     mail:x=>({o:'Restitution de votre dépôt de garantie', c:`Bonjour,\n\nVous trouverez ci-joint le décompte de restitution de votre dépôt de garantie.\n\nBien cordialement,\n${nomBailleur(x.bl)}`}) },
   resiliation_amiable: { l:'Résiliation amiable du bail', g:'sortie', ic:'🤝', envoi:'main', d:'Fin du bail d\'un commun accord, à une date convenue.',
     f:()=>[ {n:'dateEffet', l:'Date de fin convenue', t:'date', v:todayISO(), req:true}, {n:'conditions', l:'Conditions particulières (préavis supprimé, etc.)', t:'textarea'} ],
-    gen:(x,d)=>`<div class="docsheet"><h1>Protocole de résiliation amiable du bail</h1>
+    gen:(x,d)=>`<div class="docsheet">${papier(x,{nature:'Protocole'})}<h1>Protocole de résiliation amiable du bail</h1>
       <p>Entre ${esc(nomBailleur(x.bl))}, bailleur, et ${esc(nomsLocataires(x.bail))}, locataire(s) du logement situé ${esc(adresseBien(x.bien))}, en vertu d'un bail ayant pris effet le ${fdate(x.bail.dateDebut)}.</p>
       <p>Les parties conviennent, d'un commun accord, de mettre fin au bail le <b>${fdate(d.dateEffet)}</b>. Le loyer et les charges sont dus jusqu'à cette date. Un état des lieux de sortie contradictoire sera établi à cette date ; le dépôt de garantie sera restitué dans les conditions de l'article 22 de la loi du 6 juillet 1989.</p>
       ${d.conditions?'<p>'+esc(d.conditions).replace(/\n/g,'<br>')+'</p>':''}
@@ -535,7 +593,7 @@ const DOCS = {
       {n:'complement', l:'Complément (facultatif)', t:'textarea'},
       {n:'info', t:'info', l:'Toutes ces attestations sont gratuites. Seule la quittance est une obligation légale sur demande du locataire ; les autres attestations ne peuvent pas vous être imposées, mais les refuser sans raison peut bloquer ses démarches (aides, logement social, futur bailleur). N\'attestez jamais un fait inexact (article 441-7 du Code pénal).'} ],
     gen:(x,d)=>{ const A=ATTESTATIONS.find(a=>a.k===d.typeAtt)||ATTESTATIONS[0]; const corps=A.texte(x,d);
-      return `<div class="docsheet"><div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${d.destinataire?'À l\'attention de : '+esc(d.destinataire):''}</div></div><h1>${A.titre||A.l}</h1>
+      return `<div class="docsheet">${papier(x,{nature:'Attestation', dest:d.destinataire})}<h1>${A.titre||A.l}</h1>
         <p>Je soussigné(e) ${esc(nomBailleur(x.bl))}${(x.bl.type==='sci'||x.bl.type==='morale')&&x.bl.representant?', représentée par '+esc(x.bl.representant):''}, propriétaire bailleur du logement situé ${esc(adresseBien(x.bien))},</p>${corps}
         ${d.complement?'<p>'+esc(d.complement)+'</p>':''}<p>Attestation établie à la demande de l'intéressé(e), pour servir et valoir ce que de droit.</p>
         <div class="sigrow"><div class="sigbox">Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}<div class="line">${esc(nomBailleur(x.bl))}</div></div><div class="sigbox"></div></div>
@@ -547,7 +605,7 @@ const DOCS = {
       {n:'conditions', l:'Conditions', t:'textarea', v:'Travaux réalisés par un professionnel qualifié et assuré, à vos frais, dans le respect des règles de l\'art et du règlement de copropriété.'},
       {n:'remise', l:'À votre départ', t:'select', o:[['conserves','Les aménagements resteront acquis au logement, sans indemnité'],['remise','Vous devrez remettre les lieux dans leur état d\'origine'],['choix','Le bailleur pourra choisir de les conserver ou d\'exiger la remise en état']]},
       {n:'info', t:'info', l:'Sans votre accord écrit, le locataire ne peut pas transformer le logement (article 7 f). Pour une adaptation au handicap ou à la perte d\'autonomie, ou certains travaux de rénovation énergétique, votre silence pendant 2 mois vaut accord.'} ],
-    gen:(x,d)=>`<div class="docsheet"><div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${esc(nomsLocataires(x.bail))}<br>${esc(adresseBien(x.bien))}</div></div>
+    gen:(x,d)=>`<div class="docsheet">${papier(x,{nature:'Autorisation'})}
       <h1>Autorisation de travaux</h1><p>Je soussigné(e) ${esc(nomBailleur(x.bl))}, bailleur, autorise ${esc(nomsLocataires(x.bail))}, locataire du logement situé ${esc(adresseBien(x.bien))}, à réaliser les travaux suivants :</p><p><b>${esc(d.travaux).replace(/\n/g,'<br>')}</b></p>
       <p>Conditions : ${esc(d.conditions).replace(/\n/g,'<br>')}</p>
       <p>À la fin du bail : ${esc({conserves:'les aménagements resteront acquis au logement, sans indemnité pour le locataire.',remise:'le locataire remettra les lieux dans leur état d\'origine, à ses frais.',choix:'le bailleur pourra soit conserver les aménagements sans indemnité, soit exiger la remise des lieux en l\'état d\'origine aux frais du locataire.'}[d.remise])}</p>
@@ -557,7 +615,7 @@ const DOCS = {
     f:(x)=>[ {n:'sousLocataire', l:'Sous-locataire', t:'text', req:true}, {n:'partie', l:'Partie du logement sous-louée', t:'text', v:'Une chambre meublée'},
       {n:'prix', l:'Loyer de la sous-location (€ / mois)', t:'number', req:true, col:2}, {n:'duree', l:'Durée ou dates', t:'text', col:2},
       {n:'info', t:'info', l:`Le prix au m² de la sous-location ne peut pas dépasser celui du loyer principal (${x.bien.surface?eur(r2(loyerA(x.bail,todayISO()).loyerHC/num(x.bien.surface)))+' / m²':'à calculer'}). Le locataire principal reste seul tenu envers vous. Le sous-locataire n'a aucun droit au maintien dans les lieux à la fin du bail principal. La location touristique (type Airbnb) d'un logement loué en résidence principale reste soumise à votre accord et aux règles de la commune.`} ],
-    gen:(x,d)=>`<div class="docsheet"><div class="letterhead"><div>${blocExp(x.bl)}</div><div class="right">${esc(nomsLocataires(x.bail))}<br>${esc(adresseBien(x.bien))}</div></div>
+    gen:(x,d)=>`<div class="docsheet">${papier(x,{nature:'Autorisation'})}
       <h1>Autorisation de sous-location</h1><p>Je soussigné(e) ${esc(nomBailleur(x.bl))}, bailleur du logement situé ${esc(adresseBien(x.bien))}, autorise ${esc(nomsLocataires(x.bail))}, locataire, à sous-louer ${esc(d.partie)} à ${esc(d.sousLocataire)}, pour un loyer de <b>${eur(d.prix)}</b> par mois${d.duree?', '+esc(d.duree):''}, conformément à l'article 8 de la loi du 6 juillet 1989.</p>
       <p>Le locataire s'engage à remettre au sous-locataire une copie de la présente autorisation et du bail en cours. Il demeure seul responsable envers le bailleur du paiement du loyer et des charges et de l'exécution du bail. Le sous-locataire ne peut se prévaloir d'aucun droit à l'encontre du bailleur ni d'aucun titre d'occupation à l'expiration du bail principal.</p>${sigrow('Le bailleur','Le locataire')}</div>` },
 

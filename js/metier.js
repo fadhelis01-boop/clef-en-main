@@ -312,7 +312,7 @@ function preparerRevisionsAuto(){
     const x=ctxBail(b.id); const data={nouveau:rv.nouveau, effet: rv.enRetard?todayISO():rv.anniversaire, forfaitNouveau:rv.forfaitNouveau||'', quand:'envoi', envoi:'lrar', auto:true};
     DOCS.revision_irl.prepare(x,data); data.dateLettre=todayISO();
     const doc={id:uid('doc'), type:'revision_irl', bailId:b.id, bienId:b.bienId, ref:('REV-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data, envois:[]};
-    doc.html=DOCS.revision_irl.gen(x,data); data.enAttente=true; upsert('docs', doc); n++;
+    x._ref=doc.ref; doc.html=DOCS.revision_irl.gen(x,data); data.enAttente=true; upsert('docs', doc); n++;
   });
   return n;
 }
