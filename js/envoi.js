@@ -32,15 +32,15 @@ async function printHtml(html){
     @bottom-right{content:"Page " counter(page) " / " counter(pages);${box}text-align:right;vertical-align:top;padding-top:3mm}}` : '';
   setTimeout(()=>window.print(), 150);
 }
-async function pdfBlob(html){
+async function pdfBlob(html, meta){
   const lib=await loadPdfLib();
   const host=document.createElement('div'); host.className='pdfhost'; host.innerHTML=html; document.body.appendChild(host);
   await hydratePhotos(host);
   const p=piedDoc(host);
   try{
     return await lib().set({ margin:[12,12,17,12], image:{type:'jpeg', quality:0.85}, html2canvas:{scale:1.6, useCORS:true, backgroundColor:'#ffffff'},
-      jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['css','legacy'], avoid:['tr','.sigrow','.photobox','h2','h3','.cartouche','.q-sign','.l-sign']} })
-      .from(host.firstElementChild).toPdf().get('pdf').then(pdf=>{ if(p) piedPdf(pdf, p); }).outputPdf('blob');
+      jsPDF:{unit:'mm', format:'a4', orientation:'portrait', compress:true}, pagebreak:{mode:['css','legacy'], avoid:['tr','.sigrow','.photobox','h2','h3','.cartouche','.q-sign','.l-sign']} })
+      .from(host.firstElementChild).toPdf().get('pdf').then(pdf=>{ if(p) piedPdf(pdf, p); if(meta) pdf.setProperties(Object.assign({creator:'Clef en Main'}, meta)); }).outputPdf('blob');
   } finally { host.remove(); }
 }
 function piedPdf(pdf, p){
@@ -56,9 +56,19 @@ function piedPdf(pdf, p){
     if(p.paraphe){ pdf.text('Paraphes :', W-12-38, H-7); pdf.line(W-12-24, H-7, W-12, H-7); }
   }
 }
+// Nom de pièce jointe lisible et triable : date, nature, locataire, logement (ex. 2026-11-quittance-loyer-testeur-24-rue-paul-bert.pdf)
 function docFileName(doc){
   const def=DOCS[doc.type]||{l:'document'}; const x=ctxBail(doc.bailId);
-  return slug(def.l)+'-'+slug(x?nomsLocataires(x.bail):'')+'-'+(doc.data&&doc.data.mois?doc.data.mois:doc.createdAt)+'.pdf';
+  const quand=doc.data&&doc.data.mois?doc.data.mois:(doc.createdAt||todayISO());
+  const qui=x?slug((x.locs[0]||{}).nom||nomsLocataires(x.bail)).slice(0,20):'';
+  const ou=x?slug(x.bien.adresse||'').slice(0,24):'';
+  return [quand, slug(def.l).slice(0,32), qui, ou].filter(Boolean).join('-')+'.pdf';
+}
+// Propriétés du PDF (visibles dans le lecteur et la messagerie du locataire)
+function pdfMeta(doc){
+  const def=DOCS[doc.type]||{l:'Document'}; const x=ctxBail(doc.bailId); if(!x) return {title:def.l};
+  return { title:def.l+(doc.data&&doc.data.mois?' — '+MOIS[+doc.data.mois.slice(5,7)-1]+' '+doc.data.mois.slice(0,4):'')+' — '+nomsLocataires(x.bail),
+    subject:'Logement : '+adresseBien(x.bien)+(doc.ref?' — Réf. '+doc.ref:''), author:nomBailleur(x.bl), keywords:['bail', x.bail.ref||'', doc.ref||''].filter(Boolean).join(', ') };
 }
 function journaliserEnvoi(doc, canal, detail){
   doc.envois=doc.envois||[]; doc.envois.push({date:new Date().toISOString(), canal, detail:detail||''});
@@ -124,7 +134,7 @@ async function openEnvoi(docId){
     const s=b.dataset.s; const html=await renderDocHtml(doc);
     if(s==='view'){ return previewDoc(html, def.l); }
     if(s==='print'){ journaliserEnvoi(doc,'print'); return printHtml(html); }
-    if(s==='pdf'){ toast('Préparation du PDF…'); try{ const bl=await pdfBlob(html); downloadBlob(bl, docFileName(doc)); journaliserEnvoi(doc,'pdf'); }catch(e){ toast('PDF impossible ici : utilisez « Imprimer » puis « Enregistrer au format PDF ».', 5000); } return; }
+    if(s==='pdf'){ toast('Préparation du PDF…'); try{ const bl=await pdfBlob(html, pdfMeta(doc)); downloadBlob(bl, docFileName(doc)); journaliserEnvoi(doc,'pdf'); }catch(e){ toast('PDF impossible ici : utilisez « Imprimer » puis « Enregistrer au format PDF ».', 5000); } return; }
     if(s==='mail'){
       panel.innerHTML = `<h3 class="fsect">E-mail</h3>${formHtml([
         {n:'to', l:'Destinataire(s)', t:'text', v:destMail, ph:'adresse@exemple.fr'},
@@ -135,12 +145,12 @@ async function openEnvoi(docId){
         const v=formValues(panel);
         let ok=false;
         if(withPdf && isMobile() && navigator.canShare){
-          try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html); const f=new File([bl], docFileName(doc), {type:'application/pdf'});
+          try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html, pdfMeta(doc)); const f=new File([bl], docFileName(doc), {type:'application/pdf'});
             if(navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:v.objet, text:v.corps}); ok=true; } }
           catch(e){ if(e&&e.name==='AbortError') return; }
         }
         if(!ok){
-          if(withPdf && !isMobile()){ try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html); downloadBlob(bl, docFileName(doc)); }catch(e){ toast('PDF indisponible : imprimez en PDF puis joignez-le.', 4500); } }
+          if(withPdf && !isMobile()){ try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html, pdfMeta(doc)); downloadBlob(bl, docFileName(doc)); }catch(e){ toast('PDF indisponible : imprimez en PDF puis joignez-le.', 4500); } }
           location.href='mailto:'+encodeURIComponent(v.to||'')+'?subject='+encodeURIComponent(v.objet)+'&body='+encodeURIComponent(v.corps);
         }
         journaliserEnvoi(doc,'mail', v.to||''); toast('Envoi noté dans l\'historique du document.');
@@ -158,7 +168,7 @@ async function openEnvoi(docId){
         ${formHtml([{n:'mode', l:'Type d\'envoi', t:'select', v:conseil==='lrar'?'lrar':'simple', o:[['lrar','Recommandé avec accusé de réception'],['simple','Lettre simple']], col:2},{n:'suivi', l:'N° de suivi / recommandé', t:'text', col:2}],'po')}
         <div class="btnrow"><button class="btn btn-ghost" id="poPrint">🖨️ Imprimer</button><button class="btn btn-ghost" id="poPdf">📄 PDF pour l'envoi en ligne</button><button class="btn btn-teal" id="poSave">Noter l'envoi</button></div>`;
       panel.querySelector('#poPrint').onclick=()=>printHtml(html);
-      panel.querySelector('#poPdf').onclick=async()=>{ try{ const bl=await pdfBlob(html); downloadBlob(bl, docFileName(doc)); }catch(e){ toast('PDF indisponible : utilisez Imprimer › Enregistrer en PDF.'); } };
+      panel.querySelector('#poPdf').onclick=async()=>{ try{ const bl=await pdfBlob(html, pdfMeta(doc)); downloadBlob(bl, docFileName(doc)); }catch(e){ toast('PDF indisponible : utilisez Imprimer › Enregistrer en PDF.'); } };
       panel.querySelector('#poSave').onclick=()=>{ const v=formValues(panel); journaliserEnvoi(doc, v.mode, v.suivi); toast('Envoi enregistré.'); m.close(); refresh(); };
       return;
     }
@@ -179,19 +189,30 @@ async function previewDoc(html, title){
    CRÉATION D'UN DOCUMENT : formulaire pré-rempli → aperçu → enregistrement → envoi
    ===================================================================================== */
 function openDoc(type, bailId, preset){
-  const def=DOCS[type]; const x=ctxBail(bailId); if(!def||!x) return;
+  const def=DOCS[type]; let x=ctxBail(bailId); if(!def||!x) return;
   if(def.edl) return openEDL(bailId, def.edl);
   preset=preset||{};
   if(def.direct) return saveDoc(type, x, {}, true);
   const fields=(def.f? def.f(x, preset) : []).filter(f=>!f.show || f.show());
   fields.forEach(f=>{ if(preset[f.n]!==undefined && f.t!=='info') f.v=preset[f.n]; });
   const blocked = fields.length===1 && fields[0].t==='info' && fields[0].cls==='warn';
-  openModal({ title:def.ic+' '+def.l, wide:true, body:`<p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))}</p><form class="docform" onsubmit="return false">${formHtml(fields,'d')}</form>`,
+  const mentionsBox=()=>{ const xx=ctxBail(bailId)||x; return x.bail.express||blocked?'':`<div class="mentions-zone">${mentionsHtml(mentionsManquantes(type, xx))}</div>`; };
+  openModal({ title:def.ic+' '+def.l, wide:true, body:`<p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))}</p>${mentionsBox()}<form class="docform" onsubmit="return false">${formHtml(fields,'d')}</form>`,
     actions: blocked ? [{label:'Fermer'}] : [
       {label:'Annuler'},
-      {label:'👁️ Aperçu', cls:'btn-ghost', onClick:(c,bg)=>{ const f=bg.querySelector('form'); const d=Object.assign({}, preset, formValues(f)); if(x.bail.express) expressAvantGen(type, x, d, true); if(def.prepare) def.prepare(x,d); previewDoc(def.gen(x,d), def.l); return false; }},
-      {label:'Enregistrer et envoyer', cls:'btn-teal', onClick:(c,bg)=>{ const f=bg.querySelector('form'); if(!formCheckRequired(f)) return false; const d=Object.assign({}, preset, formValues(f)); saveDoc(type, x, d); }}
-    ]});
+      {label:'👁️ Aperçu', cls:'btn-ghost', onClick:(c,bg)=>{ x=ctxBail(bailId)||x; const f=bg.querySelector('form'); const d=Object.assign({}, preset, formValues(f)); if(x.bail.express) expressAvantGen(type, x, d, true); if(def.prepare) def.prepare(x,d); previewDoc(def.gen(x,d), def.l); return false; }},
+      {label:'Enregistrer et envoyer', cls:'btn-teal', onClick:async(c,bg)=>{ const f=bg.querySelector('form'); if(!formCheckRequired(f)) return false; x=ctxBail(bailId)||x;
+        const manq=mentionsManquantes(type, x).filter(m=>m.obl);
+        if(manq.length && !(await confirmBox('Mentions obligatoires manquantes', `<p>Le document laissera en blanc :</p><ul>${manq.map(m=>'<li>'+esc(m.l)+'</li>').join('')}</ul><p>Un document incomplet peut être contesté par le locataire. Vous pouvez annuler, compléter le dossier avec les boutons « compléter », puis revenir.</p>`, 'Créer quand même'))) return false;
+        const d=Object.assign({}, preset, formValues(f)); saveDoc(type, x, d); }}
+    ],
+    onOpen:(bg)=>{
+      const zone=()=>bg.querySelector('.mentions-zone');
+      const maj=()=>{ const z=zone(); if(!z||!document.body.contains(bg)) return; z.outerHTML=mentionsBox(); };
+      bg.addEventListener('click', e=>{ const t=e.target.closest('[data-fixm]'); if(!t) return; e.preventDefault(); ouvrirCorrectionMention(t.dataset.fixm, ctxBail(bailId)||x); });
+      const obs=new MutationObserver(muts=>{ if(!document.body.contains(bg)){ obs.disconnect(); return; } if(muts.some(m=>[...m.removedNodes].some(n=>n!==bg && n.classList && n.classList.contains('modalbg')))) maj(); });
+      obs.observe(document.body, {childList:true});
+    }});
 }
 function saveDoc(type, x, data, openSend){
   const def=DOCS[type];

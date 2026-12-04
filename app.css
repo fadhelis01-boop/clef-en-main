@@ -73,6 +73,7 @@ h3{font-size:17px;margin:0 0 10px}
 .grid2+.card,.grid2+.grid2,.grid3+.card{margin-top:16px}
 .infobox{background:var(--teal-bg);border-radius:10px;padding:12px 14px;font-size:13.5px;margin:10px 0;color:var(--teal-deep)}
 .infobox.warn{background:var(--amber-bg);color:#5B3C0B}
+.infobox.mentions ul{margin:6px 0 6px 18px;padding:0}.infobox.mentions li{margin:2px 0}.infobox.mentions .linkbtn{font-size:12.5px;padding:0 4px}
 .prose p,.prose li{line-height:1.55}
 .result{margin-top:8px;font-size:15px;min-height:22px}
 

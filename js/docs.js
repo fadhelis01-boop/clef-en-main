@@ -373,6 +373,61 @@ function genQuittance(x, d){
 }
 
 /* =====================================================================================
+   MENTIONS OBLIGATOIRES — vérifiées à partir du bail renseigné avant chaque document.
+   « obl » : mention exigée par un texte (son absence peut rendre l'acte contestable) ;
+   sinon : conseillée pour un document professionnel et sans ambiguïté.
+   ===================================================================================== */
+const MENTIONS = {
+  bl_nom:{l:'Nom du propriétaire ou dénomination de la société', obl:1, fix:'bailleur', ok:x=>nomBailleur(x.bl)!=='—'},
+  bl_adresse:{l:'Adresse complète du propriétaire (domicile ou siège)', obl:1, fix:'bailleur', ok:x=>!!(x.bl.adresse&&x.bl.cp&&x.bl.ville)},
+  bl_rep:{l:'Représentant de la société (gérant)', obl:1, fix:'bailleur', ok:x=>!estSociete(x.bl)||!!x.bl.representant},
+  bl_contact:{l:'Téléphone ou e-mail du propriétaire', fix:'bailleur', ok:x=>!!(x.bl.tel||x.bl.email)},
+  bi_adresse:{l:'Adresse complète du logement loué', obl:1, fix:'bien', ok:x=>!!(x.bien.adresse&&x.bien.cp&&x.bien.ville)},
+  bi_porte:{l:'Étage ou numéro de porte (immeuble collectif)', fix:'bien', ok:x=>x.bien.regime==='mono'&&!/appart|studio/i.test(x.bien.type||'') || !!(x.bien.etage||x.bien.porte)},
+  bi_surface:{l:'Surface habitable et nombre de pièces principales', obl:1, fix:'bien', ok:x=>!!(num(x.bien.surface)&&num(x.bien.pieces))},
+  bi_dpe:{l:'Classe énergie et date du DPE', obl:1, fix:'bien', ok:x=>!!(dpeClasse(x.bien)&&(x.bien.diagnostics||{}).dpe)},
+  bi_energie:{l:'Dépenses annuelles d\'énergie estimées (DPE) et année de référence', obl:1, fix:'bien', ok:x=>!!(((x.bien.dpe||{}).coutMin||(x.bien.dpe||{}).coutMax)&&(x.bien.dpe||{}).anneeRef)},
+  bi_erp:{l:'État des risques (ERP) de moins de 6 mois à la signature', obl:1, fix:'bien', ok:x=>{ const e=(x.bien.diagnostics||{}).erp; const s=x.bail.dateSignature||x.bail.dateDebut||todayISO(); return !!e && addMonths(e,6)>=s; }},
+  bi_enc:{l:'Loyers de référence de l\'encadrement (€/m²)', obl:1, fix:'bien', ok:x=>!(x.bien.encadrement||{}).actif || !!(num((x.bien.encadrement||{}).loyerRef)&&num((x.bien.encadrement||{}).loyerRefMaj))},
+  lo_nom:{l:'Nom et prénom de chaque locataire', obl:1, fix:'bail', ok:x=>x.locs.length>0 && x.locs.every(l=>l.nom&&l.prenom)},
+  lo_civ:{l:'Civilité de chaque locataire (adresse postale, actes)', fix:'bail', ok:x=>x.locs.every(l=>l.civilite)},
+  ba_debut:{l:'Date de prise d\'effet du bail', obl:1, fix:'bail', ok:x=>!!x.bail.dateDebut},
+  ba_loyer:{l:'Montant du loyer hors charges et des charges', obl:1, fix:'bail', ok:x=>num(x.bail.loyerHC)>0},
+  ba_paiement:{l:'Date et mode de paiement du loyer', obl:1, fix:'bail', ok:x=>!!(x.bail.jourPaiement&&x.bail.modePaiement)},
+  ba_irl:{l:'Trimestre de référence de l\'IRL (révision)', obl:1, fix:'bail', ok:x=>x.bail.revision===false || x.bail.type==='mobilite' || !!(x.bail.irl||{}).trimestre},
+  ba_signature:{l:'Date et lieu de signature du bail', fix:'bail', ok:x=>!!(x.bail.dateSignature&&(x.bail.lieuSignature||x.bl.ville))},
+  ba_iban:{l:'IBAN pour le virement du loyer', fix:'bail', ok:x=>!/virement/i.test(x.bail.modePaiement||'virement') || !!(x.bail.iban||x.bl.iban)},
+  ba_allocataire:{l:'Numéro d\'allocataire CAF/MSA du locataire', obl:1, fix:'bail', ok:x=>!!x.bail.numAllocataire},
+  ga_caution:{l:'Nom et adresse de la caution', obl:1, fix:'bail', ok:x=>(x.garants||[]).some(g=>g.type==='personne'&&g.nom&&g.adresse)}
+};
+const MENTIONS_BASE=['bl_nom','bl_adresse','bl_rep','bl_contact','bi_adresse','bi_porte','lo_nom','lo_civ'];
+const MENTIONS_DOC={
+  contrat_bail:['bi_surface','bi_dpe','bi_energie','bi_erp','bi_enc','ba_debut','ba_loyer','ba_paiement','ba_irl','ba_signature'],
+  acte_caution:['ga_caution','ba_debut','ba_loyer','ba_irl'], info_caution:['ga_caution'],
+  remise_annexes:['bi_dpe','bi_erp'], lettre_bienvenue:['ba_loyer','ba_paiement','ba_iban'],
+  avis_echeance:['ba_loyer','ba_paiement','ba_iban'], quittance:['ba_loyer'], revision_irl:['ba_debut','ba_loyer','ba_irl'],
+  signalement_caf:['ba_allocataire'], echeancier:['ba_loyer'], conge_bailleur:['ba_debut'], relance:['ba_loyer'], mise_en_demeure:['ba_loyer','ba_debut'],
+  attestation:['ba_debut','ba_loyer'], mandat_commissaire:['ba_debut','ba_loyer'], avenant:['ba_debut'],
+  resiliation_amiable:['ba_debut'], accuse_conge:['ba_debut']
+};
+function mentionsManquantes(type, x){
+  if(!x || !x.bail || x.bail.express) return [];
+  const keys=[...new Set(MENTIONS_BASE.concat(MENTIONS_DOC[type]||[]))];
+  return keys.map(k=>Object.assign({k}, MENTIONS[k])).filter(m=>{ try{ return !m.ok(x); }catch(e){ return false; } });
+}
+function mentionsHtml(manq){
+  if(!manq.length) return '<div class="infobox ok mentions"><b>Mentions obligatoires : tout est renseigné.</b> Le document reprend les informations du bail.</div>';
+  const obl=manq.filter(m=>m.obl), cons=manq.filter(m=>!m.obl);
+  const li=m=>`<li>${esc(m.l)} <button type="button" class="linkbtn" data-fixm="${m.fix}">compléter</button></li>`;
+  return `<div class="infobox ${obl.length?'warn':''} mentions">${obl.length?`<b>Mentions obligatoires manquantes</b> : le document les laisserait en blanc.<ul>${obl.map(li).join('')}</ul>`:''}${cons.length?`<b>${obl.length?'À compléter aussi':'Pour un document complet'}</b> :<ul>${cons.map(li).join('')}</ul>`:''}</div>`;
+}
+function ouvrirCorrectionMention(fix, x){
+  if(fix==='bailleur') return openBailleurForm(x.bl.id);
+  if(fix==='bien') return openBienForm(x.bien.id);
+  return editBail(x.bail.id);
+}
+
+/* =====================================================================================
    REGISTRE DES MODÈLES
    groupe : entree | mois | an | incident | sortie | attest
    ===================================================================================== */
@@ -555,7 +610,7 @@ const DOCS = {
       return lettre(x,{envoi:d.envoi, objet:'Congé pour '+({vente:'vente',reprise:'reprise',legitime:'motif légitime et sérieux'}[d.motif])+' — fin du bail au '+fdate(cg.echeance), corps: corps+`${d.ageLoc?'<p>Compte tenu de votre âge et de vos ressources, je vous propose un relogement correspondant à vos besoins et possibilités, dans les limites géographiques prévues à l\'article 13 bis de la loi du 1er septembre 1948 : (à préciser).</p>':''}<p>À l'expiration du délai de préavis, vous serez déchu(e) de plein droit de tout titre d'occupation. ${vide?'Vous trouverez jointe la notice d\'information relative aux obligations du bailleur et aux voies de recours et d\'indemnisation du locataire (arrêté du 13 décembre 2017).':''} Pendant le délai de préavis, vous n\'êtes redevable du loyer et des charges que pour le temps où vous occupez réellement le logement.</p>`,
         pj: vide&&d.motif!=='legitime'?['Notice d\'information jointe au congé délivré par le bailleur (arrêté du 13 décembre 2017)']:[],
         annexe: d.motif==='vente'&&vide ? texteOfficielHtml('art15_II_5') : '',
-        legal: d.motif==='vente'&&vide ? 'À joindre ou reproduire au verso : les cinq premiers alinéas du II de l\'article 15 de la loi n° 89-462 du 6 juillet 1989 (texte disponible sur Légifrance). Un congé frauduleux expose le bailleur à une amende pénale pouvant atteindre 6 000 € (30 000 € pour une personne morale).' : 'Un congé frauduleux expose le bailleur à une amende pénale pouvant atteindre 6 000 € (30 000 € pour une personne morale) et à des dommages-intérêts.'}); },
+        legal: (d.motif==='vente'&&vide ? 'Les cinq premiers alinéas du II de l\'article 15 de la loi n° 89-462 du 6 juillet 1989 sont reproduits en annexe du présent congé, comme l\'exige ce même article. ' : '') + (vide&&d.motif!=='legitime' ? 'Joindre la notice d\'information prévue par l\'arrêté du 13 décembre 2017 (disponible sur legifrance.gouv.fr) : son absence peut rendre le congé contestable. ' : '') + 'Un congé frauduleux expose le bailleur à une amende pénale pouvant atteindre 6 000 € (30 000 € pour une personne morale) et à des dommages-intérêts.'}); },
     after:(x,d)=>{ const cg=dateLimiteCongeBailleur(x.bail)||{}; x.bail.statut='preavis'; x.bail.fin=Object.assign(x.bail.fin||{}, {date:cg.echeance, motif:'Congé du bailleur ('+d.motif+')'}); upsert('baux', x.bail); } },
   restitution_depot: { l:'Restitution du dépôt de garantie', g:'sortie', ic:'💶', envoi:'lrar', d:'Décompte des retenues justifiées, délai et pénalités calculés.',
     show:x=>x.bail.type!=='mobilite',

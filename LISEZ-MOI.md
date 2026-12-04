@@ -87,6 +87,13 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.6.1 (mentions légales vérifiées avant chaque document)
+
+- **Contrôle des mentions obligatoires** : avant de créer un courrier, l'appli vérifie que le bail renseigné contient tout ce que le document doit mentionner (coordonnées du propriétaire, adresse complète du logement, surface, DPE, ERP de moins de 6 mois, IRL, caution, n° d'allocataire…). Chaque manque a un bouton « compléter » qui ouvre la bonne fiche ; l'encadré se met à jour dès l'enregistrement. Si une mention obligatoire manque encore, l'appli demande confirmation avant de créer le document.
+- **Fiche du bail** : civilité des locataires, coordonnées de la caution, nouvelle adresse du locataire sortant et trimestre IRL (s'il manquait) se corrigent désormais depuis « Modifier le bail ».
+- **PDF à joindre au locataire** : fichier compressé, nom clair et triable (ex. 2026-11-quittance-de-loyer-dupont-24-rue-paul-bert.pdf), propriétés renseignées (titre, auteur = propriétaire, logement et référence).
+- **Congé pour vente** : la mention indique que l'article 15-II est reproduit en annexe, et rappelle de joindre la notice d'information de l'arrêté du 13 décembre 2017.
+
 ## Nouveautés 2.6.0 (papier à en-tête professionnel)
 
 - **Même en-tête sur tous les documents** (courriers, quittances, avis, actes, états des lieux, attestations, relevés, bilans) : monogramme à vos initiales (désactivable dans vos coordonnées), nom, qualité de bailleur, adresse, téléphone, e-mail, SIREN le cas échéant, puis la nature du document, sa référence et sa date.

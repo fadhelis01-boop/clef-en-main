@@ -280,8 +280,13 @@ function wizFinish(){
 /* ---------------- Modifier un bail ---------------- */
 function editBail(bailId){
   const b=byId('baux',bailId); const l=b.locataires||[];
+  const cautions=(b.garants||[]).filter(g=>g.type==='personne');
+  const irlManquant=b.type!=='mobilite' && b.revision!==false && !(b.irl||{}).trimestre;
   const m=openModal({title:'Modifier le bail', wide:true, body:`<form onsubmit="return false">${formHtml([
-    {t:'section', l:'Locataires'}, ...l.flatMap((x,i)=>[{n:`l${i}_prenom`, l:'Prénom', t:'text', v:x.prenom, col:3},{n:`l${i}_nom`, l:'Nom', t:'text', v:x.nom, col:3},{n:`l${i}_email`, l:'E-mail', t:'text', v:x.email, col:3},{n:`l${i}_tel`, l:'Téléphone', t:'text', v:x.tel, col:2},{n:`l${i}_adresseAvant`, l:'Adresse précédente', t:'text', v:x.adresseAvant, col:2}]),
+    {t:'section', l:'Locataires'}, ...l.flatMap((x,i)=>[{n:`l${i}_civilite`, l:'Civilité', t:'select', v:x.civilite||'', o:[['',''],['Madame','Madame'],['Monsieur','Monsieur']], col:3},{n:`l${i}_prenom`, l:'Prénom', t:'text', v:x.prenom, col:3},{n:`l${i}_nom`, l:'Nom', t:'text', v:x.nom, col:3},{n:`l${i}_email`, l:'E-mail', t:'text', v:x.email, col:3},{n:`l${i}_tel`, l:'Téléphone', t:'text', v:x.tel, col:2},{n:`l${i}_adresseAvant`, l:'Adresse précédente', t:'text', v:x.adresseAvant, col:2}]),
+    ...cautions.flatMap((g,i)=>[{t:'section', l:'Caution'+(cautions.length>1?' '+(i+1):'')}, {n:`g${i}_civilite`, l:'Civilité', t:'select', v:g.civilite||'', o:[['',''],['Madame','Madame'],['Monsieur','Monsieur']], col:3}, {n:`g${i}_prenom`, l:'Prénom', t:'text', v:g.prenom, col:3}, {n:`g${i}_nom`, l:'Nom', t:'text', v:g.nom, col:3}, {n:`g${i}_adresse`, l:'Adresse complète', t:'text', v:g.adresse, col:2}, {n:`g${i}_email`, l:'E-mail', t:'text', v:g.email, col:2}]),
+    ...(b.fin?[{t:'section', l:'Départ du locataire'}, {n:'adresseNouvelle', l:'Nouvelle adresse du locataire sortant', t:'text', v:b.fin.adresseNouvelle, h:'Indispensable pour lui adresser la restitution du dépôt de garantie.'}]:[]),
+    ...(irlManquant?[{t:'section', l:'Indice de référence (IRL)'}, {n:'irlTrim', l:'Trimestre de référence inscrit au bail', t:'select', v:'', o:[['','— choisir —']].concat(Object.keys(REG.params.irl.serie).sort().reverse().slice(0,16).map(k=>[k, trimestreLabel(k)])), col:2, h:'Celui qui figure dans le contrat signé.'}]:[]),
     {t:'section', l:'Paiement'}, {n:'jourPaiement', l:'Jour de paiement', t:'number', v:b.jourPaiement, col:3}, {n:'modePaiement', l:'Mode', t:'text', v:b.modePaiement, col:3}, {n:'iban', l:'IBAN', t:'text', v:b.iban, col:3},
     {n:'aplTiersPayant', l:'Aide au logement versée directement au bailleur', t:'check', v:b.aplTiersPayant}, {n:'aplMontant', l:'Montant de l\'aide (€)', t:'number', v:b.aplMontant, col:2}, {n:'numAllocataire', l:'N° allocataire', t:'text', v:b.numAllocataire, col:2},
     {t:'section', l:'Autres informations'}, {n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature, col:2}, {n:'lieuSignature', l:'Lieu', t:'text', v:b.lieuSignature, col:2},
@@ -289,7 +294,10 @@ function editBail(bailId){
     {n:'conditionsParticulieres', l:'Conditions particulières', t:'textarea', v:b.conditionsParticulieres},
     {n:'i', t:'info', l:'Pour changer le loyer en cours de bail : utilisez la révision IRL (Courriers) ou un avenant signé. Le loyer ne peut pas être augmenté autrement. Le dépôt de garantie ne peut pas être révisé.'}],'eb')}</form>`,
     actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
-      l.forEach((x,i)=>['prenom','nom','email','tel','adresseAvant'].forEach(k=>x[k]=v[`l${i}_${k}`]));
+      l.forEach((x,i)=>['civilite','prenom','nom','email','tel','adresseAvant'].forEach(k=>x[k]=v[`l${i}_${k}`]));
+      cautions.forEach((g,i)=>['civilite','prenom','nom','adresse','email'].forEach(k=>g[k]=v[`g${i}_${k}`]));
+      if(b.fin) b.fin.adresseNouvelle=v.adresseNouvelle;
+      if(irlManquant && v.irlTrim){ const z=irlZoneCp((byId('biens',b.bienId)||{}).cp); b.irl={trimestre:v.irlTrim, valeur:irlValeur(v.irlTrim, z), zone:z}; }
       ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto;
       if(b.statut==='brouillon'){ /* le brouillon peut encore tout changer : relancer l'assistant */ }
       upsert('baux',b); toast('Bail mis à jour.'); refresh(); }}]});
