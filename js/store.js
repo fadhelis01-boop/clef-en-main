@@ -121,7 +121,7 @@ function restoreFromCorbeille(idx){
 async function purgeCorbeille(force){
   const lim = addDays(todayISO(), -30);
   const keep=[], gone=[];
-  STATE.corbeille.forEach(e=>{ (force || e.deletedAt.slice(0,10) < lim ? gone : keep).push(e); });
+  STATE.corbeille.forEach(e=>{ (force || jourLocal(e.deletedAt) < lim ? gone : keep).push(e); });
   if(!gone.length) return;
   STATE.corbeille = keep;
   for(const e of gone){ for(const pid of photoIdsOf(e.item)) await idbDel('photos', pid); }

@@ -158,7 +158,7 @@ async function openEnvoi(docId){
   const destMail = doc.data && doc.data.destEmail || (x.locs.concat(doc.data && doc.data.copieSortis && typeof solidairesSortis==='function' ? solidairesSortis(x.bail) : []).map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
   const noms=destinatairesDoc(doc); const multi=noms.length>1; const nonRecl=!doc.recuLe && (doc.envois||[]).some(e=>e.canal==='nonreclame');
-  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Signifié par commissaire de justice',recu:'Réception',nonreclame:'Pli non réclamé'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
+  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(jourLocal(e.date))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Signifié par commissaire de justice',recu:'Réception',nonreclame:'Pli non réclamé'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
   const m=openModal({ title: def.ic+' '+def.l, wide:true, body:`
     <p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))} · créé le ${fdate(doc.createdAt)}${doc.ref?' · réf. '+esc(doc.ref):''}</p>
     ${conseil==='lrar'?`<div class="infobox warn">Pour ce document, <b>la lettre recommandée avec accusé de réception</b> (ou la remise en main propre contre signature) est conseillée : elle prouve la date de réception. L'e-mail seul ne suffit pas en cas de litige.</div>`:''}

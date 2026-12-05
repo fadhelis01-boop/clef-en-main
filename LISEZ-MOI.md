@@ -87,6 +87,10 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Correctif 2.13.1
+
+- **Date des envois** : un envoi, une remise ou une réception notés entre minuit et 1 h (2 h en été) étaient datés de la veille, parce que l'heure était lue en temps universel. Ils sont désormais datés du jour local, y compris les envois déjà enregistrés (historique du document, bordereau, note pour l'avocat). Même correction pour la date de la dernière copie de sécurité et la corbeille.
+
 ## Nouveautés 2.13.0 (audit « avocat » du 6 décembre 2026)
 
 - **Caution en colocation** : l'acte de cautionnement désigne le colocataire garanti (article 8-1 VI de la loi du 6 juillet 1989), un acte par colocataire. Les actes établis avant cette version sont signalés « à refaire ».

@@ -1,7 +1,7 @@
 /* =====================================================================================
    CORE — utilitaires communs (dates locales, montants, échappement, fenêtres, messages)
    ===================================================================================== */
-const APP_VERSION = '2.13.0';
+const APP_VERSION = '2.13.1';
 const MAX_BIENS = 6;
 
 function uid(p){ return (p||'id')+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
@@ -14,9 +14,11 @@ function eur0(n){ return Math.round(num(n)).toLocaleString('fr-FR')+' €'; }
 /* ---- Dates : toujours en heure locale (jamais toISOString qui passe en UTC) ---- */
 function isoOf(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function todayISO(){ return isoOf(new Date()); }
+/* Horodatage (envois, sauvegardes, corbeille) → jour civil local : un envoi noté à 0 h 30 à Paris est daté du jour même, pas de la veille (UTC). */
+function jourLocal(s){ s=String(s||''); if(s.length>10 && s[10]==='T'){ const d=new Date(s); if(!isNaN(d)) return isoOf(d); } return s.slice(0,10); }
 function parseISO(s){ if(!s) return null; const [y,m,d]=s.split('-').map(Number); return new Date(y,(m||1)-1,d||1); }
-function fdate(iso){ if(!iso) return '—'; const d=parseISO(iso.slice(0,10)); return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er '); }
-function fdateCourt(iso){ if(!iso) return '—'; const d=parseISO(iso.slice(0,10)); return d.toLocaleDateString('fr-FR'); }
+function fdate(iso){ if(!iso) return '—'; const d=parseISO(jourLocal(iso)); return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er '); }
+function fdateCourt(iso){ if(!iso) return '—'; const d=parseISO(jourLocal(iso)); return d.toLocaleDateString('fr-FR'); }
 function addDays(iso,n){ const d=parseISO(iso); d.setDate(d.getDate()+n); return isoOf(d); }
 function addMonths(iso,n){
   const d=parseISO(iso); const day=d.getDate();

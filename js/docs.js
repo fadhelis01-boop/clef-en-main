@@ -1048,7 +1048,7 @@ const CANAUX_PREUVE={mail:'e-mail',lrar:'lettre recommandée AR',simple:'lettre 
 function preuvesJointes(doc){ return (STATE.pieces||[]).filter(p=>p.docId===doc.id); }
 function preuveEnvoi(d){ const e=(d.envois||[]).filter(z=>CANAUX_PREUVE[z.canal]);
   const aj=preuvesJointes(d).length;
-  return (e.length?e.map(z=>CANAUX_PREUVE[z.canal]+' le '+fdateCourt(z.date.slice(0,10))+(z.detail?(z.canal==='lrar'?' (n° '+esc(z.detail)+')':' ('+esc(z.detail)+')'):'')).join(' ; '):'<span class="neg">envoi non enregistré</span>')
+  return (e.length?e.map(z=>CANAUX_PREUVE[z.canal]+' le '+fdateCourt(jourLocal(z.date))+(z.detail?(z.canal==='lrar'?' (n° '+esc(z.detail)+')':' ('+esc(z.detail)+')'):'')).join(' ; '):'<span class="neg">envoi non enregistré</span>')
     +(d.recuLe?' ; reçu le '+fdateCourt(d.recuLe):'')+((d.envois||[]).some(z=>z.canal==='lrar'||z.canal==='cj')?(aj?' ; <b>preuve jointe</b>':' ; <i>avis de réception à joindre</i>'):''); }
 function dossierContentieux(bailId){
   const x=ctxBail(bailId); if(!x) return null; const b=x.bail; const c=compteLocatif(b); const t=todayISO();

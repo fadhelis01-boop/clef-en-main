@@ -414,7 +414,7 @@ function donneesLocataire(bailId){ const b=byId('baux',bailId); if(!b) return nu
   return {exportLe:todayISO(), logement:adresseBien(bien), bail:{type:b.type, debut:b.dateDebut, fin:(b.fin||{}).date||null, loyerHC:b.loyerHC, charges:b.charges, depot:b.depot},
     locataires:b.locataires||[], colocatairesSortis:b.locatairesSortis||[], garants:b.garants||[], adresseNouvelle:(b.fin||{}).adresseNouvelle||null,
     paiements:paiementsBail(b.id).map(p=>({date:p.date, montant:p.montant, mode:p.mode||'', origine:p.origine||'locataire', payePar:p.payePar||''})),
-    documents:(STATE.docs||[]).filter(d=>d.bailId===b.id).map(d=>({type:(DOCS[d.type]||{l:d.type}).l, cree:d.createdAt, ref:d.ref, envois:(d.envois||[]).map(e=>e.date.slice(0,10)+' '+e.canal)}))}; }
+    documents:(STATE.docs||[]).filter(d=>d.bailId===b.id).map(d=>({type:(DOCS[d.type]||{l:d.type}).l, cree:d.createdAt, ref:d.ref, envois:(d.envois||[]).map(e=>jourLocal(e.date)+' '+e.canal)}))}; }
 function exporterDonneesLocataire(bailId){ const d=donneesLocataire(bailId); if(!d) return; const b=byId('baux',bailId);
   const bl=new Blob([JSON.stringify(d,null,2)], {type:'application/json'}); downloadBlob(bl, 'donnees-locataire-'+String(((b.locataires||[])[0]||{}).nom||'bail').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json'); toast('Fichier des données du locataire téléchargé.'); }
 async function effacerCoordonnees(bailId){ const b=byId('baux',bailId); if(!b) return;
@@ -480,8 +480,8 @@ function computeAlerts(){
   const L=[]; const t=todayISO(); ALERT_FN={};
   // sauvegarde
   const lb=STATE.settings.lastBackup;
-  if(STATE.baux.length && (!lb || diffDays(lb.slice(0,10), t)>30))
-    alerte(L, lb?2:1, null, null, lb?'Faites une copie de sécurité':'Aucune copie de sécurité', lb?'Dernière copie le '+fdate(lb.slice(0,10))+'. Une copie par mois protège vos données (perte du téléphone, changement d\'appareil).':'Vos données ne sont que sur cet appareil. Faites une copie et rangez-la dans votre Drive, iCloud ou vos e-mails.', [{l:'Faire la copie', fn:()=>openSauvegarde()}]);
+  if(STATE.baux.length && (!lb || diffDays(jourLocal(lb), t)>30))
+    alerte(L, lb?2:1, null, null, lb?'Faites une copie de sécurité':'Aucune copie de sécurité', lb?'Dernière copie le '+fdate(jourLocal(lb))+'. Une copie par mois protège vos données (perte du téléphone, changement d\'appareil).':'Vos données ne sont que sur cet appareil. Faites une copie et rangez-la dans votre Drive, iCloud ou vos e-mails.', [{l:'Faire la copie', fn:()=>openSauvegarde()}]);
   // nouveautés réglementaires non lues
   const vu=STATE.settings.regVu||STATE.settings.createdAt||'2000-01-01';
   REG.journal.filter(j=>j.date>vu).slice(0,3).forEach(j=>{
