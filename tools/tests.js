@@ -123,7 +123,7 @@ t('Meublé : étape immatriculation ajoutée', R_("etapesLocation(byId('biens','
 t('Meublé sans SIRET : alerte', R_("(()=>{ const L=[]; alertesSupplementaires(L); return L.some(a=>/immatriculation/.test(a.titre)); })()"), true);
 t('Pièce jointe incluse dans les copies', R_("(()=>{ STATE.pieces.push({id:'pc_t', bienId:'bi_p', fichier:'pj_test', nom:'bail.pdf'}); return photoIdsOf(STATE).includes('pj_test'); })()"), true);
 t('Export agenda : échéances et rappel mensuel', R_("(()=>{ let txt=''; const old=downloadBlob; downloadBlob=(b)=>{ txt=b.__txt||''; }; const OB=typeof Blob!=='undefined'?Blob:undefined; Blob=function(parts){ this.__txt=parts.join(''); }; exporterEcheances(); Blob=OB; downloadBlob=old; return /BEGIN:VEVENT/.test(txt) && /RRULE:FREQ=MONTHLY/.test(txt) && /TRIGGER:-P7D/.test(txt); })()"), true);
-R_(`byId('biens','bi_p').parcours={annonce:true, candidats:true, decence:true}; byId('baux','ba_p').statut='preavis'; byId('baux','ba_p').fin={date:'2026-09-20'}; cycleDeVie();`);
+R_(`byId('biens','bi_p').parcours={annonce:true, candidats:true, decence:true}; byId('baux','ba_p').statut='preavis'; byId('baux','ba_p').fin={date:'2026-09-20', remiseCles:'2026-09-20'}; cycleDeVie();`);
 t('Relocation : étapes du locataire précédent remises à zéro', R_("(p=>[!!p.annonce, !!p.candidats, !!p.decence])(byId('biens','bi_p').parcours)"), [false, false, true]);
 t('Relocation : titre du parcours', R_("/Relouer ce logement/.test(parcoursHtml(byId('biens','bi_p')))"), true);
 // contrat type au texte du décret n° 2026-596 (JO du 7 juillet 2026)
@@ -303,6 +303,36 @@ R_(`STATE.docs.push({id:'dmd_h', type:'mise_en_demeure', bailId:'ba_h', bienId:'
 t('H13 Relevé : point de départ des intérêts au taux légal', R_(`(h=>[/reçue le 4 août 2026 : point de départ des intérêts au taux légal/.test(h), /dont frais de commissaire de justice/.test(h)])(releveHtml(ctxBail('ba_h'), compteLocatif(byId('baux','ba_h'))))`), [true,true]);
 t('H13 Mise en demeure : réception notée', R_(`typeof DOCS.mise_en_demeure.recu==='function' && DOCS.mise_en_demeure.recu(ctxBail('ba_h'), byId('docs','dmd_h'), '2026-08-04').ok`), true);
 R_(`STATE.docs=STATE.docs.filter(d=>d.bailId!=='ba_h'); STATE.paiements=STATE.paiements.filter(p=>p.bailId!=='ba_h'); STATE.baux=STATE.baux.filter(b=>b.id!=='ba_h'); STATE.biens=STATE.biens.filter(b=>b.id!=='bi_h'); STATE.bailleurs=STATE.bailleurs.filter(b=>b.id!=='bl_h');`);
+// audit « avocat » du 6 décembre 2026 (A1 à A12)
+R_(`STATE.biens.push({id:'bi_a', bailleurId:'bl1', statut:'actif', adresse:'21 rue A', cp:'69008', ville:'Lyon', surface:30, pieces:1, dpe:{classe:'G'}, diagnostics:{dpe:'2024-01-10'}, zoneTendue:false});
+  STATE.baux.push({id:'ba_a', bienId:'bi_a', bailleurId:'bl1', statut:'actif', type:'vide', dateSignature:'2025-01-01', dateDebut:'2025-01-01', jourPaiement:1, terme:'echoir', loyerHC:500, charges:50, chargesType:'provision', depot:500, revision:false,
+    historiqueLoyer:[{du:'2025-01-01', loyerHC:500, charges:50}], locataires:[{nom:'Leroy', prenom:'Anna'},{nom:'Petit', prenom:'Hugo'}], garants:[{type:'personne', nom:'Garant', prenom:'Luc', adresse:'Dijon'}]});
+  STATE.paiements.push({id:'p_a', bailId:'ba_a', date:'2025-01-01', montant:9900});`);
+const alertesA=re=>R_(`computeAlerts().filter(a=>a.bailId==='ba_a').map(a=>a.titre)`).some(x=>re.test(x));
+t('A1 Caution en colocation : colocataire garanti nommé, article 8-1 VI', R_(`(h=>[/Le colocataire garanti :<\\/b> Hugo Petit/.test(h), /8-1/.test(h)])(DOCS.acte_caution.gen(ctxBail('ba_a'), {pourLoc:'1', montantMax:5000, duree:'indeterminee'}))`), [true,true]);
+R_(`STATE.docs.push({id:'dac_a', type:'acte_caution', bailId:'ba_a', bienId:'bi_a', createdAt:'2025-01-01', data:{}, envois:[]});`);
+t('A1 Ancien acte sans colocataire désigné : à refaire', [R_(`cautionsColocARefaire(byId('baux','ba_a')).length`), alertesA(/Acte de caution à refaire/)], [1,true]);
+t('A3 Plan d apurement : somme en lettres, « Bon pour », exemplaires originaux', R_(`(h=>[/Bon pour reconnaissance/.test(h), /exemplaires originaux/.test(h), /mille/.test(h)])(DOCS.echeancier.gen(ctxBail('ba_a'), {montant:1200, mensualite:100, nb:12, debut:'2026-11-01'}))`), [true,true,true]);
+t('A5 Logement classé G : avertissement de décence avant la procédure', R_(`[infoDecence(ctxBail('ba_a')).length, DOCS.mise_en_demeure.f(ctxBail('ba_a')).some(f=>f.n==='infoDecence'), /décence/.test(risqueDecence(ctxBail('ba_a')))]`), [1,true,true]);
+R_(`byId('baux','ba_a').surendettement={recevableLe:'2026-09-01'};`);
+t('A6 Surendettement recevable : alerte et déclaration de créance', [alertesA(/Surendettement du locataire/), R_(`/Commission de surendettement|commission de surendettement/i.test(DOCS.creance_surendettement.gen(ctxBail('ba_a'), {}))`)], [true,true]);
+const soldeA0=R_(`compteLocatif(byId('baux','ba_a')).solde`);
+R_(`Object.assign(byId('baux','ba_a').surendettement, {issue:'effacement', effaceLe:'2026-09-20', montantEfface:500});`);
+t('A6 Effacement : la dette effacée sort du compte', R_(`r2(${soldeA0}-compteLocatif(byId('baux','ba_a')).solde)`), 500);
+R_(`delete byId('baux','ba_a').surendettement; STATE.docs.push({id:'drt_a', type:'reponse_travaux', bailId:'ba_a', bienId:'bi_a', createdAt:'2026-05-01', data:{}, envois:[{canal:'lrar', date:'2026-05-02T10:00:00Z', detail:'1A2B'}]});`);
+t('A4 et A8 Dossier : pièces en défense, note de synthèse', R_(`(d=>[d.pieces.some(p=>p.sect==='defense' && p.doc && p.doc.type==='reponse_travaux'), d.pieces.some(p=>/Diagnostic de performance énergétique \\(classe G\\)/.test(p.l)), /article 700/i.test(d.note), /article 514/.test(d.note), /avis de réception à joindre/.test(d.html)])(dossierContentieux('ba_a'))`), [true,true,true,true,true]);
+R_(`STATE.pieces.push({id:'pc_ar', bienId:'bi_a', bailId:'ba_a', docId:'drt_a', categorie:'preuve', nom:'ar.jpg', fichier:'pj_ar', date:'2026-05-05'});`);
+t('A7 Avis de réception joint à la lettre', R_(`[preuvesJointes(byId('docs','drt_a')).length, /preuve jointe/.test(dossierContentieux('ba_a').html), dossierContentieux('ba_a').pieces.filter(p=>p.fichiers&&p.fichiers.some(f=>f.id==='pc_ar')).length]`), [1,true,0]);
+t('A7 Archive ZIP : en-têtes et somme de contrôle', R_(`(()=>{ const parts=zipParts([{name:'a.txt', data:new Uint8Array([104,105])}]); const tot=parts.reduce((s,a)=>s+a.length,0); const dv=new DataView(parts[0].buffer); return [dv.getUint32(0,true)===0x04034b50, crc32(new Uint8Array([104,105])).toString(16), tot]; })()`), [true,'d8932aac',30+5+2+46+5+22]);
+// A2 : fin du bail sans départ constaté
+R_(`(b=>{ b.statut='preavis'; b.fin={date:'2026-09-15', motif:'Congé'}; cycleDeVie(); })(byId('baux','ba_a'))`);
+t('A2 Préavis échu : départ non présumé, question posée', R_(`(b=>[b.statut, !!b.fin.aConfirmer, b.fin.remiseCles||null])(byId('baux','ba_a'))`).concat([alertesA(/est-il parti/)]), ['preavis',true,null,true]);
+R_(`noterDepart(byId('baux','ba_a'), {parti:false});`);
+t('A2 Resté dans les lieux : indemnité d occupation chaque mois, mise en demeure de partir', [R_(`byId('baux','ba_a').maintien.depuis`), R_(`echeancesBail(byId('baux','ba_a'),'2026-11-30').filter(e=>e.indemnite && e.key>='2026-10').length`), alertesA(/Occupant sans droit ni titre/), R_(`!!DOCS.quitter_lieux.show(ctxBail('ba_a'))`), R_(`/indemnité d'occupation/.test(DOCS.quitter_lieux.gen(ctxBail('ba_a'), {delai:8}))`)], ['2026-09-16',2,true,true,true]);
+R_(`noterDepart(byId('baux','ba_a'), {parti:true, date:'2026-10-01'});`);
+t('A2 Parti ensuite : sortie, fin de l indemnité', R_(`(b=>[b.statut, b.maintien.quitteLe, b.fin.remiseCles, echeancesBail(b,'2026-12-31').filter(e=>e.key>'2026-10').length])(byId('baux','ba_a'))`), ['sortie','2026-10-01','2026-10-01',0]);
+t('A9 Commandement de quitter les lieux : exécution provisoire de droit', R_(`(b=>{ b.jugement={issue:'resiliation', date:'2026-06-01', resilieLe:'2026-06-15', signifieLe:'2026-07-03'}; const a=prochaineEtapeExpulsion(b); b.jugement.execProvEcartee=true; const c=prochaineEtapeExpulsion(b); delete b.jugement; return [a.titre, /article 514/.test(a.texte), /écarte l'exécution provisoire/.test(c.texte)]; })(byId('baux','ba_a'))`), ['Commandement de quitter les lieux',true,true]);
+R_(`STATE.docs=STATE.docs.filter(d=>d.bailId!=='ba_a'); STATE.pieces=STATE.pieces.filter(p=>p.bailId!=='ba_a'); STATE.paiements=STATE.paiements.filter(p=>p.bailId!=='ba_a'); STATE.baux=STATE.baux.filter(b=>b.id!=='ba_a'); STATE.biens=STATE.biens.filter(b=>b.id!=='bi_a');`);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];

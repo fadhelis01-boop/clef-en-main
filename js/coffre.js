@@ -6,12 +6,12 @@
    ===================================================================================== */
 const CAT_PIECES = {
   bail:'Bail signé et avenants', diag:'Diagnostics', assurance:'Assurances (locataire, PNO)', locataire:'Dossier du locataire retenu',
-  copro:'Copropriété (décomptes, PV d\'assemblée)', facture:'Factures et devis', courrier:'Courriers reçus', fiscal:'Impôts (taxe foncière…)', photo:'Photos', autre:'Autre'
+  copro:'Copropriété (décomptes, PV d\'assemblée)', facture:'Factures et devis', courrier:'Courriers reçus', fiscal:'Impôts (taxe foncière…)', photo:'Photos', preuve:'Avis de réception et actes', autre:'Autre'
 };
 const PIECE_MAX = 15*1048576;
 function piecesDuBien(bienId){ return (STATE.pieces||[]).filter(p=>p.bienId===bienId).sort((a,b)=>(b.date||'').localeCompare(a.date||'')); }
 function lireFichier(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); }); }
-async function ajouterPieces(bienId, files, categorie, bailId){
+async function ajouterPieces(bienId, files, categorie, bailId, docId){
   let n=0;
   for(const f of files){
     if(f.size>PIECE_MAX){ toast('« '+f.name+' » dépasse 15 Mo : réduisez-le (scan en noir et blanc, 150 ppp) avant de l\'ajouter.', 6000); continue; }
@@ -19,7 +19,7 @@ async function ajouterPieces(bienId, files, categorie, bailId){
       const data = /^image\//.test(f.type) ? await compressImage(f, 1800, 0.8) : await lireFichier(f);
       const fichier='pj_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       await idbPut('photos', fichier, data);
-      upsert('pieces', {id:uid('pc'), bienId, bailId:bailId||null, categorie, nom:f.name, mime:/^image\//.test(f.type)?'image/jpeg':(f.type||'application/octet-stream'), taille:Math.round(data.length*0.75), fichier, date:todayISO()});
+      upsert('pieces', {id:uid('pc'), bienId, bailId:bailId||null, docId:docId||null, categorie, nom:f.name, mime:/^image\//.test(f.type)?'image/jpeg':(f.type||'application/octet-stream'), taille:Math.round(data.length*0.75), fichier, date:todayISO()});
       n++;
     }catch(e){ console.error(e); toast('Impossible de lire « '+f.name+' ».'); }
   }

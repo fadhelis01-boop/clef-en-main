@@ -113,7 +113,8 @@ function finEffective(bail){ return (bail.fin&&bail.fin.date) || (!reconductible
 function echeancesBail(bail, untilISO){
   const out=[]; if(!bail.dateDebut || bail.statut==='brouillon') return out;
   const until = untilISO || todayISO();
-  const fin = finEffective(bail);
+  const mt = bail.maintien && bail.fin && bail.fin.date ? bail.fin.date : null; // occupant resté après la fin du bail
+  const fin = mt ? (bail.maintien.quitteLe||null) : finEffective(bail);
   // bail repris en cours de route : le suivi commence au mois choisi (pas d'échéances fictives depuis l'origine)
   const start = bail.suiviDepuis && bail.suiviDepuis > bail.dateDebut ? bail.suiviDepuis : bail.dateDebut;
   let mk = monthKey(start);
@@ -132,12 +133,13 @@ function echeancesBail(bail, untilISO){
       let due = bail.terme==='echu' ? addMonths(mk+'-'+String(jour).padStart(2,'0'), 1) : mk+'-'+String(jour).padStart(2,'0');
       if(bail.terme!=='echu' && start===bail.dateDebut && mk===monthKey(bail.dateDebut)) due = bail.dateDebut;
       const jg=bailResilie(bail);
-      if(jg && monthFirst(mk)>jg.resilieLe){ const ind=r2(num(jg.indemnite||(l.loyerHC+l.charges))*prorata);
+      if((jg && monthFirst(mk)>jg.resilieLe) || (mt && monthFirst(mk)>mt)){ const ind=r2(num((jg&&jg.indemnite)||(l.loyerHC+l.charges))*prorata);
         out.push({key:mk, kind:'loyer', indemnite:true, label:'Indemnité d\'occupation '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC:ind, charges:0, montant:ind, due}); }
       else out.push({key:mk, kind:'loyer', label:'Loyer '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC, charges, montant:r2(loyerHC+charges), due});
     }
     mk = nextMonthKey(mk);
   }
+  const sd=bail.surendettement; if(sd && sd.issue==='effacement' && num(sd.montantEfface)>0 && sd.effaceLe && sd.effaceLe<=until) out.push({key:monthKey(sd.effaceLe), kind:'extra', id:'effacement', nature:'charges', label:'Dette effacée (surendettement, rétablissement personnel)', montant:-r2(num(sd.montantEfface)), loyerHC:0, charges:-r2(num(sd.montantEfface)), due:sd.effaceLe});
   (bail.extras||[]).forEach(x=>{ if(x.date<=until) out.push({key:monthKey(x.date), kind:'extra', id:x.id, nature:natureExtra(x), label:x.libelle, montant:r2(num(x.montant)), loyerHC:0, charges:r2(num(x.montant)), due:x.date}); });
   return out.sort((a,b)=>a.due.localeCompare(b.due));
 }
@@ -450,10 +452,11 @@ function cycleDeVie(){
       const fin=finEffective(b);
       if(fin && fin<t){
         b.fin=Object.assign({date:fin, motif: b.statut==='preavis' ? (b.fin&&b.fin.motif)||'Congé' : 'Terme du bail'}, b.fin||{});
-        if(!b.fin.remiseCles) b.fin.remiseCles=fin;
-        b.statut='sortie'; b.updatedAt=new Date().toISOString(); changed=true;
-        // relocation : les étapes liées au locataire précédent sont à refaire
-        const bi=bienDe(b); if(bi && bi.id){ bi.parcours=bi.parcours||{}; ['annonce','candidats','loyer','choixMeuble','argent','impots','masque'].forEach(k=>delete bi.parcours[k]); bi.updatedAt=new Date().toISOString(); }
+        /* le départ n'est jamais présumé (audit A2) : sans remise des clés notée, on demande au bailleur */
+        if(b.fin.remiseCles || (b.maintien && b.maintien.quitteLe)){
+          b.statut='sortie'; b.updatedAt=new Date().toISOString(); changed=true;
+          resetParcoursRelocation(b); // relocation : les étapes liées au locataire précédent sont à refaire
+        } else if(!b.maintien && !b.fin.aConfirmer){ b.fin.aConfirmer=true; b.updatedAt=new Date().toISOString(); changed=true; }
       }
     }
     if(b.statut==='sortie'){
@@ -557,6 +560,14 @@ function computeAlerts(){
       // décision du juge : résiliation (expulsion) ou délais de paiement
       const resil=bailResilie(bail), dj=delaisJudiciaires(bail);
       if(resil){ const pe=prochaineEtapeExpulsion(bail); if(pe) alerte(L,pe.niv,bien,bail,'Bail résilié — '+pe.titre+' : '+nom, pe.texte, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]); }
+      // fin du bail : départ à confirmer, maintien dans les lieux (audit A2)
+      if(departAConfirmer(bail)) alerte(L,1,bien,bail,'Fin du bail le '+fdate(bail.fin.date)+' : le locataire est-il parti ? '+nom, `Le bail a pris fin le ${fdate(bail.fin.date)}. Notez la date de remise des clés : elle fait courir le délai de restitution du dépôt de garantie. Si le locataire est resté, il occupe le logement sans droit ni titre et doit une indemnité d'occupation : l'appli la compte, et vous ne devez pas relouer.`, [{l:'Répondre', fn:()=>openDepart(bail.id)}]);
+      const mtl=maintienDansLesLieux(bail);
+      if(mtl) alerte(L,1,bien,bail,'Occupant sans droit ni titre depuis le '+fdate(mtl.depuis)+' : '+nom, `Le bail a pris fin le ${fdate(bail.fin.date)} mais le locataire est resté. Il doit une indemnité d'occupation (comptée par l'appli, égale au loyer et aux charges tant que le juge ne l'a pas fixée). Mettez-le en demeure de partir, puis faites valider le congé et ordonner l'expulsion par le juge. Ne changez jamais les serrures vous-même.`, [{l:'Lettre : quitter les lieux', fn:()=>openDoc('quitter_lieux', bail.id)}, {l:'Lettre à l\'étude', fn:()=>openDoc('mandat_commissaire', bail.id, {objet:'maintien'})}, {l:'Il est parti', fn:()=>openDepart(bail.id)}]);
+      // acte de caution en colocation sans colocataire désigné (audit A1)
+      if(cautionsColocARefaire(bail).length) alerte(L,2,bien,bail,'Acte de caution à refaire (colocation) : '+nom, `En colocation, l'acte de cautionnement doit désigner le colocataire garanti, sous peine de nullité (article 8-1 VI de la loi du 6 juillet 1989). ${plural(cautionsColocARefaire(bail).length,'acte établi','actes établis')} avant la version 2.13.0 ne le font pas : faites signer un nouvel acte.`, [{l:'Nouvel acte', fn:()=>openDoc('acte_caution', bail.id)}]);
+      // surendettement du locataire (audit A6)
+      if(surendettement(bail) && !bail.surendettement.creanceDeclaree) alerte(L,2,bien,bail,'Surendettement du locataire : '+nom, surendettementTxt(bail), [{l:'Déclarer la créance', fn:()=>openDoc('creance_surendettement', bail.id)}, {l:'C\'est fait', fn:()=>{ bail.surendettement.creanceDeclaree=t; upsert('baux', bail); refresh(); }}]);
       // procédure confiée au commissaire de justice : commandement, dénonciation à la caution, échéance, audience
       const ep=!resil && etatProcedure(bail); const suivi=[{l:'Suivi de la procédure', fn:()=>openProcedure(bail.id)}];
       if(ep && !ep.commandementLe && ep.demandeLe && diffDays(ep.demandeLe, t)>=21) alerte(L,2,bien,bail,'Commandement de payer : date à noter : '+nom, `Vous avez saisi le commissaire de justice le ${fdate(ep.demandeLe)}. Dès qu'il vous transmet le commandement, notez sa date : l'appli calcule la fin du délai et le délai de dénonciation à la caution.`, suivi);
@@ -809,7 +820,7 @@ function prochaineEtapeExpulsion(bail, refISO){
   const base='Résilié au '+fdate(j.resilieLe)+' (jugement du '+fdate(j.date)+'). Le locataire doit une indemnité d\'occupation'+(num(j.indemnite)>0?' ('+eur(j.indemnite)+' par mois)':'')+', pas un loyer. ';
   switch(e.etape){
     case 'signifier': return {niv:2, titre:'Faire signifier le jugement', texte:base+'Le jugement ne s\'exécute qu\'une fois signifié au locataire par un commissaire de justice (article 503 du code de procédure civile). Notez ensuite la date de signification : l\'appel est possible pendant un mois.'};
-    case 'cql': return {niv:2, titre:'Commandement de quitter les lieux', texte:base+(e.appelFin?'Jugement signifié le '+fdate(j.signifieLe)+' (appel possible jusqu\'au '+fdate(e.appelFin)+'). ':'')+'Le commissaire de justice délivre le commandement de quitter les lieux ; l\'expulsion n\'est possible que deux mois après, sauf si le juge a réduit ou supprimé ce délai, et jamais du 1er novembre au 31 mars.'};
+    case 'cql': return {niv:2, titre:'Commandement de quitter les lieux', texte:base+(e.appelFin?'Jugement signifié le '+fdate(j.signifieLe)+' (appel possible jusqu\'au '+fdate(e.appelFin)+'). ':'')+(j.execProvEcartee?'Le jugement écarte l\'exécution provisoire : attendez la fin du délai d\'appel, ou l\'arrêt de la cour en cas d\'appel. ':'L\'appel ne suspend pas l\'exécution : le jugement est exécutoire par provision, de droit (article 514 du code de procédure civile), sauf arrêt par le premier président de la cour d\'appel. N\'attendez pas la fin du délai d\'appel. ')+'Le commissaire de justice délivre le commandement de quitter les lieux ; l\'expulsion n\'est possible que deux mois après, sauf si le juge a réduit ou supprimé ce délai, et jamais du 1er novembre au 31 mars.'};
     case 'attente': return {niv:3, titre:'Expulsion possible à partir du '+fdate(e.auPlusTot), texte:base+'Commandement de quitter les lieux délivré le '+fdate(j.cqlLe)+(e.auPlusTot!==e.delaiFin?' ; le délai finit le '+fdate(e.delaiFin)+', pendant la trêve hivernale':'')+'. Ne reprenez jamais le logement vous-même.'};
     case 'concours': return {niv:2, titre:'Demander le concours de la force publique', texte:base+'Si le locataire ne part pas, le commissaire de justice demande au préfet le concours de la force publique. Notez la date de la demande : sans réponse dans les deux mois, c\'est un refus, qui ouvre droit à une indemnisation par l\'État.'};
     case 'prefet': return {niv:3, titre:'Concours de la force publique demandé', texte:base+'Demande faite le '+fdate(j.concoursLe)+'. Sans réponse du préfet au '+fdate(e.refusImplicite)+', la demande sera réputée refusée.'};
@@ -817,3 +828,43 @@ function prochaineEtapeExpulsion(bail, refISO){
     default: return null;
   }
 }
+
+/* =====================================================================================
+   AUDIT « AVOCAT » DU 6 DÉCEMBRE 2026
+   ===================================================================================== */
+/* A2 — Fin du bail : on ne présume jamais le départ du locataire. S'il reste après un congé valable ou le terme,
+   il est occupant sans droit ni titre et doit une indemnité d'occupation (par défaut égale au loyer et aux charges). */
+function departAConfirmer(bail){ return !!(bail && bail.fin && bail.fin.aConfirmer && ['actif','preavis'].includes(bail.statut)); }
+function maintienDansLesLieux(bail){ return bail && bail.maintien && !bail.maintien.quitteLe && bail.fin && bail.fin.date ? bail.maintien : null; }
+function resetParcoursRelocation(b){ const bi=bienDe(b); if(bi && bi.id){ bi.parcours=bi.parcours||{}; ['annonce','candidats','loyer','choixMeuble','argent','impots','masque'].forEach(k=>delete bi.parcours[k]); bi.updatedAt=new Date().toISOString(); } }
+/* Réponse du bailleur : parti (date de remise des clés) ou resté dans les lieux */
+function noterDepart(bail, v){
+  bail.fin=bail.fin||{}; delete bail.fin.aConfirmer;
+  if(v.parti){
+    bail.fin.remiseCles=v.date;
+    if(bail.maintien){ bail.maintien.quitteLe=v.date; }
+    else if(v.date && bail.fin.date && v.date<bail.fin.date) bail.fin.date=v.date;
+    if(['actif','preavis'].includes(bail.statut)){ bail.statut='sortie'; resetParcoursRelocation(bail); }
+  } else {
+    bail.maintien={depuis:addDays(bail.fin.date,1), noteLe:todayISO()};
+  }
+  bail.updatedAt=new Date().toISOString(); upsert('baux', bail); return bail;
+}
+/* A5 — Décence : risque à connaître avant d'engager une procédure pour impayés */
+function risqueDecence(x){
+  const bien=x.bien||{}, t=todayISO(), cl=typeof dpeClasse==='function'?dpeClasse(bien):'';
+  const L=[];
+  if(cl && classeInterdite(cl, t, bien)==='err') L.push('Le logement est classé '+cl+' au DPE : il ne respecte plus le critère de performance énergétique de la décence (décret du 30 janvier 2002 modifié).');
+  if(bien.decence===false) L.push('Vous avez noté que le logement ne respecte pas tous les critères de décence.');
+  if(!L.length) return '';
+  return L.join(' ')+' Le locataire peut l\'opposer à votre demande : réduction ou suspension du loyer, travaux ordonnés par le juge, dommages et intérêts ; avec le tiers payant, la CAF peut aussi conserver l\'aide au logement. Consultez l\'ADIL ou un avocat avant d\'engager des frais de procédure.';
+}
+function infoDecence(x){ const r=risqueDecence(x); return r?[{n:'infoDecence', t:'info', cls:'warn', l:'<b>Attention, décence du logement.</b> '+r}]:[]; }
+/* A6 — Surendettement du locataire : recevabilité (suspension des procédures d'exécution), plan, effacement */
+function surendettement(bail){ const s=bail&&bail.surendettement; return s && s.recevableLe ? s : null; }
+function surendettementTxt(bail){ const s=surendettement(bail); if(!s) return '';
+  if(s.issue==='effacement') return 'Le juge ou la commission a prononcé l\'effacement des dettes du locataire'+(s.effaceLe?' le '+fdate(s.effaceLe):'')+(num(s.montantEfface)>0?' ('+eur(s.montantEfface)+' effacés, retirés du compte)':'')+' : ces sommes ne peuvent plus être réclamées, ni au locataire par voie d\'exécution. Seuls les loyers nés après restent dus.';
+  return 'Le dossier de surendettement du locataire a été déclaré recevable le '+fdate(s.recevableLe)+'. Les procédures d\'exécution sur ses biens sont suspendues ; '+(s.issue==='plan'?'les dettes antérieures se règlent selon le plan ou les mesures décidées':'les dettes antérieures seront traitées par la commission')+'. Le loyer courant reste dû. Déclarez votre créance à la commission ; le juge peut suspendre les effets de la clause résolutoire pendant le plan (article 24 de la loi du 6 juillet 1989).'; }
+function infoSurendettement(x){ const t=surendettementTxt(x.bail); return t?[{n:'infoSurendettement', t:'info', cls:'warn', l:'<b>Surendettement.</b> '+t}]:[]; }
+/* A1 — Caution en colocation : l'acte doit identifier le colocataire garanti (article 8-1 VI) */
+function cautionsColocARefaire(bail){ if(!bail || (bail.locataires||[]).length<2) return []; return STATE.docs.filter(d=>d.bailId===bail.id && d.type==='acte_caution' && !(d.data && d.data.pourLoc!==undefined && d.data.pourLoc!=='')); }

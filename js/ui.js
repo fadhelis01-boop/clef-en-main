@@ -102,14 +102,14 @@ function scrBienvenue(m){
   m.innerHTML = `<div class="hero">
     <div class="hero-ic" aria-hidden="true">🗝️</div>
     <h1>Gérez vos locations sans agence, sereinement</h1>
-    <p>Contrats conformes à la loi, quittances, relances, révision du loyer, fin de bail, impôts : l'application vous guide pas à pas, par des questions simples. Jusqu'à ${MAX_BIENS} logements.</p>
+    <p>Contrats établis d'après les textes en vigueur, quittances, relances, révision du loyer, fin de bail, impôts : l'application vous guide pas à pas, par des questions simples. Jusqu'à ${MAX_BIENS} logements.</p>
     <ol class="steps big"><li><b>Vos coordonnées</b> de propriétaire (elles apparaissent sur les documents).</li><li><b>Votre logement</b> : adresse, surface, diagnostics.</li><li><b>La location</b> : l'assistant prépare le bail et vérifie qu'il respecte la loi.</li></ol>
     <div class="btnrow center"><button class="btn btn-amber btn-lg" onclick="openBailleurForm()">Commencer</button>
     <button class="btn btn-teal" onclick="openExpress()">⚡ Juste un courrier ou une quittance</button>
     
     <button class="btn btn-ghost" onclick="openSauvegarde('import')">Restaurer une copie de sécurité</button></div>
     <p class="center"><button class="linkbtn" onclick="openGuide('premiere')">Je loue pour la première fois : l'essentiel en 6 étapes</button><br><button class="linkbtn" onclick="openGuide('mobile')">Pas à pas : installer et utiliser l'appli sur iPhone et Android</button></p>
-    <p class="hint center">Vos données restent sur votre appareil. Rien n'est envoyé sur Internet.</p></div>`;
+    <p class="hint center">Vos données restent sur votre appareil. Rien n'est envoyé sur Internet.<br>Outil d'aide à la rédaction : il ne remplace pas le conseil d'un professionnel du droit. <button class="linkbtn" onclick="openGuide('mentions')">Mentions légales et conditions d'utilisation</button></p></div>`;
 }
 function tile(c, ic, t, d, on){ return `<button class="actiontile ${c}" onclick="${on}"><div class="ic" aria-hidden="true">${ic}</div><div class="t">${t}</div><div class="d">${d}</div></button>`; }
 function etatPill(et){ return {paye:pill('Payé','teal'), partiel:pill('Partiel','amber'), impaye:pill('Impayé','brick'), avenir:pill('À venir','grey'), avoir:pill('Avoir','teal')}[et]||''; }
@@ -189,7 +189,7 @@ function tabLocation(a, bien, bail){
         <dt>Garant(s)</dt><dd>${(bail.garants||[]).map(g=>g.type==='visale'?'Visale'+(g.visa?' n° '+esc(g.visa):''):esc(nomPersonne(g)||g.libelle||'—')).join(', ')||'Aucun'}</dd>
         <dt>Assurance du locataire</dt><dd>${bail.assuranceEcheance?(bail.assuranceEcheance<todayISO()?'<span class="neg">Expirée le '+fdate(bail.assuranceEcheance)+'</span>':'Valable jusqu\'au '+fdate(bail.assuranceEcheance)):'<span class="neg">Non fournie</span>'} <button class="linkbtn" onclick="openAssurance('${bail.id}')">mettre à jour</button></dd>
         ${(bail.locatairesSortis||[]).length?`<dt>Colocataire(s) sorti(s)</dt><dd>${bail.locatairesSortis.map(s=>esc(nomPersonne(s))+' — parti le '+fdate(s.sortiLe)+(s.solidariteJusquau>=todayISO()?`<br><small>Reste solidaire des loyers jusqu'au ${fdate(s.solidariteJusquau)}</small>`:'')).join('<br>')}</dd>`:''}
-      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}<button class="btn btn-ghost btn-sm" onclick="exporterDonneesLocataire('${bail.id}')" title="Droit d\'accès du locataire (RGPD)">Données du locataire</button>${bail.statut!=='brouillon'?`<button class="btn btn-ghost btn-sm" onclick="printDossierContentieux('${bail.id}')" title="Bordereau de pièces numérotées pour l\'avocat, le commissaire de justice ou le tribunal">Dossier pour le tribunal</button>${bail.procedure||compteLocatif(bail).detteClause>0?`<button class="btn btn-ghost btn-sm" onclick="openProcedure('${bail.id}')">Suivi de la procédure</button>`:''}<button class="btn btn-ghost btn-sm" onclick="openJugement('${bail.id}')">${bail.jugement?'Décision du juge (modifier)':'Décision du juge'}</button>`:''}</div></div>
+      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}<button class="btn btn-ghost btn-sm" onclick="exporterDonneesLocataire('${bail.id}')" title="Droit d\'accès du locataire (RGPD)">Données du locataire</button>${bail.statut!=='brouillon'?`<button class="btn btn-ghost btn-sm" onclick="openDossierAvocat('${bail.id}')" title="Note de synthèse, bordereau de pièces numérotées et dossier complet pour l\'avocat, le commissaire de justice ou le tribunal">Dossier pour l\'avocat</button>${bail.fin&&bail.fin.date&&(departAConfirmer(bail)||bail.maintien)?`<button class="btn btn-ghost btn-sm" onclick="openDepart('${bail.id}')">Départ du locataire</button>`:''}${bail.procedure||compteLocatif(bail).detteClause>0?`<button class="btn btn-ghost btn-sm" onclick="openProcedure('${bail.id}')">Suivi de la procédure</button>`:''}<button class="btn btn-ghost btn-sm" onclick="openJugement('${bail.id}')">${bail.jugement?'Décision du juge (modifier)':'Décision du juge'}</button>`:''}</div></div>
       <div class="card"><h3>L'argent</h3><dl class="dl">
         <dt>Loyer hors charges</dt><dd>${eur(l.loyerHC)}</dd>
         <dt>${bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'}</dt><dd>${eur(l.charges)}</dd>
@@ -358,7 +358,10 @@ function docRow(d){
     <div class="s">${b?esc(nomsLocataires(b))+' · ':''}${fdate(d.createdAt)}${env?' · envoyé ('+esc({mail:'e-mail',lrar:'recommandé',simple:'courrier',main:'main propre',pdf:'PDF',print:'imprimé',cj:'commissaire'}[env.canal]||env.canal)+') le '+fdateCourt(env.date.slice(0,10)):' · <span class="warnc">pas encore envoyé</span>'}</div></div></div>
     <div class="btnrow nowrap"><button class="btn btn-sm btn-teal" onclick="openEnvoi('${d.id}')">Ouvrir / envoyer</button><button class="linkbtn" onclick="delDoc('${d.id}')" aria-label="Supprimer">🗑</button></div></div>`;
 }
-async function delDoc(id){ const d=byId('docs',id); if(await confirmBox('Supprimer ce document ?','Il sera placé dans la corbeille pendant 30 jours. Les documents envoyés servent de preuve : ne les supprimez qu\'en cas d\'erreur.','Supprimer',true)){ softDelete('docs', id, (DOCS[d.type]||{}).l||'Document'); refresh(); } }
+async function delDoc(id){ const d=byId('docs',id); if(!d) return;
+  const env=(d.envois||[]).filter(e=>['mail','lrar','simple','main','cj','recu','nonreclame'].includes(e.canal));
+  if(env.length || d.recuLe){ if(!(await confirmBox('Ce document a été envoyé','<p class="neg">'+(d.recuLe?'Reçu le '+fdate(d.recuLe):'Envoyé le '+fdate(env[0].date.slice(0,10)))+' : c\'est une <b>preuve</b> (envoi, réception, délais qui en découlent).</p><p>S\'il contient une erreur, ne le supprimez pas : établissez un nouveau document qui le rectifie, et gardez les deux. Le supprimer efface aussi son historique d\'envoi et la date de réception.</p>','Supprimer quand même',true))) return; }
+  if(await confirmBox('Supprimer ce document ?','Il sera placé dans la corbeille pendant 30 jours. Les documents envoyés servent de preuve : ne les supprimez qu\'en cas d\'erreur.','Supprimer',true)){ softDelete('docs', id, (DOCS[d.type]||{}).l||'Document'); refresh(); } }
 
 /* ---- Dépenses ---- */
 function tabDepenses(a, bien){
@@ -530,6 +533,7 @@ function scrReglages(m){
     <div class="card"><h3>🗑️ Corbeille</h3>${STATE.corbeille.length?`<p class="hint">Les éléments supprimés restent 30 jours, puis sont effacés définitivement de cet appareil.</p><div class="list">${STATE.corbeille.map((e,i)=>`<div class="lrow"><div class="lmain"><b>${esc(e.label||e.coll)}</b><span>supprimé le ${fdateCourt(e.deletedAt.slice(0,10))}</span></div><div class="lact"><button class="btn btn-sm btn-ghost" onclick="if(restoreFromCorbeille(${i})!==false){toast('Restauré.');refresh();}">Restaurer</button></div></div>`).join('')}</div><button class="btn btn-ghost btn-sm danger" onclick="viderCorbeille()">Vider la corbeille</button>`:'<p class="muted">La corbeille est vide.</p>'}</div>
     <div class="card"><h3>🔒 Données personnelles</h3><p class="small">Vous traitez des données personnelles de vos locataires (RGPD) : ne collectez que le nécessaire, ne demandez aucune pièce interdite, conservez les données le temps du bail puis le temps des prescriptions (${R('conservBail')} ans ; ${R('conservFiscal')} ans pour les pièces comptables), et informez vos locataires (mention prévue sur la lettre d'accueil). Cette application ne transmet aucune donnée : tout reste sur vos appareils et dans vos copies. Protégez vos copies par un mot de passe si vous les rangez dans un service en ligne.</p></div>
     <div class="card"><h3>ℹ️ À propos et limites</h3><p class="small">Clef en Main ${APP_VERSION}. Outil d'aide à la gestion locative pour les propriétaires qui louent sans agence des logements à usage de résidence principale (loi du 6 juillet 1989), en France métropolitaine. Ne couvre pas : locations saisonnières ou touristiques, baux commerciaux ou professionnels, logements conventionnés (APL/ANAH) dont les plafonds de loyer ne sont pas contrôlés, Alsace-Moselle et Outre-mer pour certaines règles particulières. Les documents suivent les textes en vigueur au ${fdate(REG.version)} mais ne remplacent pas le conseil d'un professionnel du droit : en cas de doute ou de litige, consultez gratuitement l'ADIL de votre département (0 805 160 075, www.anil.org).</p>
+      <p><button class="linkbtn" onclick="openGuide('mentions')">Mentions légales et conditions d'utilisation</button></p>
       <button class="btn btn-ghost btn-sm danger" onclick="toutEffacer()">Effacer toutes les données de cet appareil…</button></div>`;
 }
 async function viderCorbeille(){ if(await confirmBox('Vider la corbeille ?','Les éléments seront effacés définitivement de cet appareil (pas de vos copies de sauvegarde).','Vider',true)){ await purgeCorbeille(true); refresh(); } }
@@ -600,7 +604,6 @@ function chargesBilanHtml(an){
     <p class="small">Traitement fiscal : les charges récupérables que vous payez pour le compte du locataire ne sont pas déductibles, et les sommes qu'il vous rembourse (provisions, régularisations) ne sont pas imposables — elles sont exclues des « loyers » ci-dessus. Restent déductibles au régime réel : les charges non récupérables, les charges récupérables d'une période sans locataire, et celles que vous n'avez pas pu récupérer au départ d'un locataire (ligne 225 de la 2044). En copropriété, déclarez les provisions versées au syndic (ligne 229) puis, l'année suivante, retranchez la part non déductible (ligne 230).</p></div>`;
 }
 /* ---- État locatif (un par propriétaire) et dossier pour le notaire (un logement) ---- */
-function garantiesTxt(b){ const g=(b.garants||[]).map(x=>x.type==='visale'?'Visale':x.type==='personne'?'caution '+[x.prenom,x.nom].filter(Boolean).join(' '):x.type).filter(Boolean); if(bienDe(b).gli) g.push('assurance loyers impayés'); return g.join(', ')||'aucune'; }
 function derniereRevision(b){ const h=(b.historiqueLoyer||[]).filter(x=>/Révision/i.test(x.motif||'')).sort((a,c)=>a.du.localeCompare(c.du)).pop(); return h ? {du:h.du, indice:h.irlTrim?trimestreLabel(h.irlTrim):''} : null; }
 function situationFinBail(b){ const cge=congeBailleurEnCours(b);
   if(b.statut==='preavis' && b.fin && b.fin.date) return (b.fin.motif||'Préavis')+' — fin le '+fdate(b.fin.date);
@@ -687,6 +690,12 @@ function openProcedure(bailId){
     {n:'assignationLe', l:'Assignation délivrée le', t:'date', v:p.assignationLe||'', col:3},
     {n:'audienceLe', l:'Date d\'audience', t:'date', v:p.audienceLe||'', col:3},
     {n:'prefetLe', l:'Notifiée au préfet le', t:'date', v:p.prefetLe||'', col:3, h:'Au moins six semaines avant l\'audience.'},
+    {n:'sSur', t:'info', l:'<b>Surendettement du locataire</b> : à remplir si vous recevez un courrier de la commission de surendettement de la Banque de France.'},
+    {n:'sdRecevable', l:'Dossier déclaré recevable le', t:'date', v:(b.surendettement||{}).recevableLe||'', col:2},
+    {n:'sdNumero', l:'Numéro du dossier', t:'text', v:(b.surendettement||{}).numero||'', col:2},
+    {n:'sdIssue', l:'Issue', t:'select', v:(b.surendettement||{}).issue||'', o:[['','en cours'],['plan','plan ou mesures imposées'],['effacement','effacement des dettes (rétablissement personnel)']], col:2},
+    {n:'sdEffaceLe', l:'Effacement décidé le', t:'date', v:(b.surendettement||{}).effaceLe||'', col:2},
+    {n:'sdMontant', l:'Montant effacé (€)', t:'number', v:(b.surendettement||{}).montantEfface||'', col:2, h:'Il est retiré du compte du locataire : il ne peut plus être réclamé.'},
     {n:'i', t:'info', l:'Pendant le délai du commandement, chaque paiement compte : s\'il couvre toute la dette visée avant l\'échéance, la clause résolutoire ne joue pas. Après l\'audience, enregistrez le jugement dans « Décision du juge » : l\'appli suit ensuite la signification, le commandement de quitter les lieux et l\'expulsion.'}],'pr')}</form>`,
     actions:[ ...(b.procedure?[{label:'Effacer', cls:'btn-ghost danger', onClick:async()=>{ if(await confirmBox('Effacer le suivi de la procédure ?','Les dates notées seront perdues.','Effacer',true)){ delete b.procedure; upsert('baux',b); refresh(); } }}]:[]),
       {label:'Annuler'}, {label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg); const t=todayISO();
@@ -695,6 +704,9 @@ function openProcedure(bailId){
         if(v.denonceLe && v.commandementLe && v.denonceLe<v.commandementLe){ erreurForm('La dénonciation à la caution suit le commandement.', 'denonceLe'); return false; }
         b.procedure=Object.assign({}, p, {etude:v.etude, demandeLe:v.demandeLe||'', commandementLe:v.commandementLe||'', montant:num(v.montant)||'', denonceLe:v.denonceLe||'', assignationLe:v.assignationLe||'', audienceLe:v.audienceLe||'', prefetLe:v.prefetLe||''});
         if(!Object.keys(b.procedure).some(k=>k!=='etude' && b.procedure[k])) delete b.procedure;
+        if(v.sdRecevable){ if(v.sdRecevable>t || (v.sdEffaceLe && v.sdEffaceLe>t)){ erreurForm('La date ne peut pas être dans le futur.', 'sdRecevable'); return false; }
+          b.surendettement=Object.assign({}, b.surendettement||{}, {recevableLe:v.sdRecevable, numero:v.sdNumero||'', issue:v.sdIssue||'', effaceLe:v.sdIssue==='effacement'?(v.sdEffaceLe||''):'', montantEfface:v.sdIssue==='effacement'&&num(v.sdMontant)>0?r2(num(v.sdMontant)):''}); }
+        else delete b.surendettement;
         upsert('baux',b); toast('Procédure mise à jour.'); refresh(); }} ]});
 }
 /* Décision du juge (J4) : résiliation du bail (indemnité d'occupation ensuite) ou délais de paiement (article 24 V) */
@@ -710,7 +722,8 @@ function openJugement(bailId){
     {n:'nb', l:'Nombre de mensualités', t:'number', v:j.nb||'', col:3, h:'36 au plus (article 24 V).'},
     {n:'debut', l:'Première mensualité le', t:'date', v:j.debut||'', col:2},
     {n:'sApres', t:'info', l:'<b>Après le jugement de résiliation</b> : notez chaque acte du commissaire de justice : l\'appli calcule le délai d\'appel, la date au plus tôt de l\'expulsion (trêve hivernale comprise) et le refus implicite du préfet.'},
-    {n:'signifieLe', l:'Jugement signifié le', t:'date', v:j.signifieLe||'', col:2, h:'Un jugement ne s\'exécute qu\'une fois signifié (article 503 du code de procédure civile) ; appel possible pendant un mois (article 538).'},
+    {n:'signifieLe', l:'Jugement signifié le', t:'date', v:j.signifieLe||'', col:2, h:'Un jugement ne s\'exécute qu\'une fois signifié (article 503 du code de procédure civile). Appel possible pendant un mois (article 538), mais l\'appel ne suspend pas l\'exécution, sauf si le jugement écarte l\'exécution provisoire.'},
+    {n:'execProvEcartee', l:'Le jugement écarte l\'exécution provisoire (rare)', t:'check', v:!!j.execProvEcartee, h:'Par défaut, le jugement s\'exécute même en cas d\'appel (article 514 du code de procédure civile).'},
     {n:'cqlLe', l:'Commandement de quitter les lieux le', t:'date', v:j.cqlLe||'', col:2, h:'Deux mois avant l\'expulsion (article L412-1 du code des procédures civiles d\'exécution).'},
     {n:'delaiReduit', l:'Le juge a réduit ou supprimé le délai de deux mois', t:'check', v:!!j.delaiReduit},
     {n:'concoursLe', l:'Concours de la force publique demandé le', t:'date', v:j.concoursLe||'', col:2, h:'Sans réponse du préfet dans les deux mois : refus, indemnisable par l\'État.'},
@@ -725,52 +738,12 @@ function openJugement(bailId){
         const R=v.issue==='resiliation'; const fut=['signifieLe','cqlLe','concoursLe','repriseLe'].filter(k=>R && v[k] && v[k]>todayISO());
         if(fut.length){ erreurForm('La date d\'un acte déjà fait ne peut pas être dans le futur.', fut[0]); return false; }
         b.jugement={date:v.date, issue:v.issue, resilieLe:R?v.resilieLe:'', indemnite:R&&num(v.indemnite)>0?r2(num(v.indemnite)):'', dette:v.issue==='delais'&&num(v.dette)>0?r2(num(v.dette)):0, mensualite:v.issue==='delais'?r2(num(v.mensualite)):'', nb:v.issue==='delais'?num(v.nb):'', debut:v.issue==='delais'?v.debut:'',
-          signifieLe:R?v.signifieLe:'', cqlLe:R?v.cqlLe:'', delaiReduit:R&&!!v.delaiReduit, concoursLe:R?v.concoursLe:'', repriseLe:R?v.repriseLe:''};
+          signifieLe:R?v.signifieLe:'', cqlLe:R?v.cqlLe:'', delaiReduit:R&&!!v.delaiReduit, execProvEcartee:R&&!!v.execProvEcartee, concoursLe:R?v.concoursLe:'', repriseLe:R?v.repriseLe:''};
         if(R && v.repriseLe){ b.fin=Object.assign(b.fin||{}, {date:v.repriseLe, motif:'Reprise des lieux après jugement de résiliation', remiseCles:v.repriseLe}); if(['actif','preavis'].includes(b.statut)) b.statut='sortie'; }
         upsert('baux',b); toast(R&&v.repriseLe?'Décision enregistrée : le bail passe en sortie (état des lieux, dépôt de garantie imputé sur la dette).':'Décision enregistrée.'); refresh(); }} ]});
-  const t=()=>{ const is=m.el.querySelector('[name=issue]').value; const R=is==='resiliation'; const show={resilieLe:R, indemnite:R, dette:is==='delais', mensualite:is==='delais', nb:is==='delais', debut:is==='delais', signifieLe:R, cqlLe:R, delaiReduit:R, concoursLe:R, repriseLe:R, iMeubles:R, iEtapes:R, sApres:R};
+  const t=()=>{ const is=m.el.querySelector('[name=issue]').value; const R=is==='resiliation'; const show={resilieLe:R, indemnite:R, dette:is==='delais', mensualite:is==='delais', nb:is==='delais', debut:is==='delais', signifieLe:R, execProvEcartee:R, cqlLe:R, delaiReduit:R, concoursLe:R, repriseLe:R, iMeubles:R, iEtapes:R, sApres:R};
     Object.keys(show).forEach(n=>{ const f=m.el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=show[n]?'':'none'; }); };
   m.el.addEventListener('change', t); t();
-}
-/* Dossier pour le tribunal (J12) : bordereau de pièces numérotées, décompte, preuves d'envoi et de réception */
-function printDossierContentieux(bailId){
-  const x=ctxBail(bailId); if(!x) return; const b=x.bail; const c=compteLocatif(b); const t=todayISO();
-  const CAN={mail:'e-mail',lrar:'lettre recommandée AR',simple:'lettre simple',main:'remise en main propre',cj:'commissaire de justice'};
-  const preuve=d=>{ const e=(d.envois||[]).filter(z=>CAN[z.canal]); return (e.length?e.map(z=>CAN[z.canal]+' le '+fdateCourt(z.date.slice(0,10))+(z.detail?(z.canal==='lrar'?' (n° '+esc(z.detail)+')':' ('+esc(z.detail)+')'):'')).join(' ; '):'<span class="neg">envoi non enregistré</span>')+(d.recuLe?' ; reçu le '+fdateCourt(d.recuLe):''); };
-  const docs=STATE.docs.filter(d=>d.bailId===b.id).sort((a,z)=>(a.createdAt||'').localeCompare(z.createdAt||''));
-  const de=(...types)=>docs.filter(d=>types.includes(d.type));
-  const pieces=[];
-  const ajoute=(l, d, note)=>pieces.push({l, date:d?d.createdAt:'', preuve:d?preuve(d):'', note:note||''});
-  const contrat=de('contrat_bail')[0]; pieces.push({l:'Contrat de bail'+(b.dateSignature?' signé le '+fdate(b.dateSignature):''), date:b.dateSignature||b.dateDebut, preuve:'', note:contrat?'':'à joindre (exemplaire signé)'});
-  de('avenant').forEach(d=>ajoute('Avenant au bail', d));
-  de('acte_caution').forEach(d=>ajoute('Acte de cautionnement', d));
-  const edlE=de('etat_lieux_entree')[0]; pieces.push({l:'État des lieux d\'entrée', date:edlE?edlE.createdAt:'', preuve:'', note:edlE?((edlE.data||{}).contradictoire&&edlE.data.contradictoire!=='present'?'non contradictoire':''):'à joindre'});
-  de('etat_lieux_sortie').forEach(d=>ajoute('État des lieux de sortie', d, (d.data||{}).contradictoire&&d.data.contradictoire!=='present'?'non contradictoire':''));
-  pieces.push({l:'Relevé du compte locatif arrêté au '+fdate(t)+' (joint)', date:t, preuve:'', note:''});
-  de('revision_irl').forEach(d=>ajoute('Révision du loyer', d));
-  de('demande_assurance').forEach(d=>ajoute((d.data||{}).niveau==='pourcompte'?'Mise en demeure : attestation d\'assurance':'Demande d\'attestation d\'assurance', d));
-  de('relance','mise_en_demeure','info_caution','signalement_caf','echeancier','troubles_voisinage','manquement','demande_justificatif','saisine_cdc','mandat_commissaire','constat_edl','conge_bailleur','accuse_conge').forEach(d=>ajoute((DOCS[d.type]||{}).l||d.type, d));
-  const pr=b.procedure||{}; const ep=etatProcedure(b);
-  pieces.push({l:'Commandement de payer délivré par le commissaire de justice', date:pr.commandementLe||'', preuve:ep&&ep.commandementLe?'délai jusqu\'au '+fdateCourt(ep.fin):'', note:'à joindre (acte original)'+((b.garants||[]).some(g=>g.type==='personne')?', avec sa dénonciation à la caution'+(pr.denonceLe?' du '+fdate(pr.denonceLe):''):'')});
-  if(pr.assignationLe) pieces.push({l:'Assignation', date:pr.assignationLe, preuve:pr.prefetLe?'notifiée au préfet le '+fdateCourt(pr.prefetLe):'', note:'à joindre'});
-  if(b.aplTiersPayant || c.cafAttendue>0.01) pieces.push({l:'Échanges avec la CAF/MSA (signalement de l\'impayé, maintien de l\'aide)', date:'', preuve:'', note:'à joindre'});
-  const dc=delaiCommandement(b); const imp=moisImpayes(b).filter(m=>!m.due || m.due>=c.limitePrescription);
-  printHtml(`<div class="docsheet">${papier(x,{nature:'Bordereau de pièces'})}<h1>Dossier locatif — bordereau de pièces</h1><p class="small">Arrêté au ${fdate(t)}</p>
-    <h2>Résumé</h2><table class="kv">
-      <tr><th>Bail</th><td>${esc(TYPES_BAIL[b.type].l)} conclu le ${fdate(b.dateSignature||b.dateDebut)}, prise d'effet le ${fdate(b.dateDebut)} — délai du commandement pour ce bail : ${dc.txt}${dc.ancien?' (bail antérieur au 29 juillet 2023)':''}</td></tr>
-      <tr><th>Loyer et charges actuels</th><td>${eur(totalMensuel(b))} par mois</td></tr>
-      <tr><th>Dette de loyers et charges</th><td><b>${eur(c.detteClause)}</b>${imp.length?' ('+(imp.length>4?imp.length+' échéances, de '+monthLabel(imp[0].key)+' à '+monthLabel(imp[imp.length-1].key):imp.map(m=>monthLabel(m.key)).join(', '))+')':''}</td></tr>
-      ${c.nonLocatif>0.01?`<tr><th>Autres sommes</th><td>${eur(c.nonLocatif)} (réparations, frais : hors clause résolutoire)</td></tr>`:''}
-      ${c.prescrit>0.01?`<tr><th>Part prescrite</th><td>${eur(c.prescrit)} antérieurs au ${fdate(c.limitePrescription)}, non réclamés</td></tr>`:''}
-      ${c.cafAttendue>0.01?`<tr><th>Aide au logement attendue</th><td>${eur(c.cafAttendue)} (non réclamés au locataire)</td></tr>`:''}
-      ${c.fraisProcedure>0.01?`<tr><th>Frais de procédure avancés</th><td>${eur(c.fraisProcedure)} (à demander au titre des dépens)</td></tr>`:''}
-      ${ep&&ep.commandementLe?`<tr><th>Commandement de payer</th><td>signifié le ${fdate(ep.commandementLe)}, délai jusqu'au ${fdate(ep.fin)}${ep.expire?(ep.regle?' : dette réglée dans le délai':' : '+eur(ep.detteFin)+' restaient dus à l\'échéance'):''} ; reçu depuis : ${eur(ep.payeDansDelai)}</td></tr>`:''}
-      ${interetsTxt(b)?`<tr><th>Intérêts</th><td>${esc(interetsTxt(b))}</td></tr>`:''}
-      <tr><th>Garanties</th><td>${esc(garantiesTxt(b))}</td></tr>
-    </table>
-    <h2>Pièces</h2><table><tr><th>N°</th><th>Pièce</th><th>Date</th><th>Envoi et réception</th></tr>${pieces.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.l)}${p.note?' <i class="small">— '+esc(p.note)+'</i>':''}</td><td>${p.date?fdateCourt(p.date):''}</td><td class="small">${p.preuve}</td></tr>`).join('')}</table>
-    <p class="small">Joignez les avis de réception des lettres recommandées et les actes du commissaire de justice. Personnes morales (hors SCI familiale) : saisine de la CCAPEX deux mois avant l'assignation ; dans tous les cas, l'assignation est notifiée au préfet au moins six semaines avant l'audience (article 24 de la loi du 6 juillet 1989).</p>
-    <div style="page-break-before:always"></div>${releveHtml(x, c)}</div>`);
 }
 /* ---- Copie de sécurité : proposée après une action importante (une fois par jour au plus) ---- */
 function proposerCopie(){
@@ -788,4 +761,53 @@ function rappelCalendrier(){
     'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Clef en Main','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   downloadBlob(new Blob([ics],{type:'text/calendar'}), 'rappel-clef-en-main.ics');
   toast('Ouvrez le fichier téléchargé pour ajouter le rappel (le 1er de chaque mois à 19 h) à votre agenda.', 5000);
+}
+
+/* =====================================================================================
+   AUDIT « AVOCAT » DU 6 DÉCEMBRE 2026 — écrans
+   ===================================================================================== */
+/* A2 — Fin du bail : le locataire est-il parti ? */
+function openDepart(bailId){
+  const b=byId('baux',bailId); if(!b||!b.fin) return; const mt=b.maintien;
+  openModal({title:'Fin du bail : le locataire est-il parti ?', body:`<p>Le bail a pris fin le <b>${fdate(b.fin.date)}</b>.${mt?' Vous avez noté que le locataire est resté dans les lieux.':''}</p><form onsubmit="return false">${formHtml([
+    {n:'rep', l:'Réponse', t:'select', v:mt?'parti':'parti', o:[['parti','Il est parti : les clés m\'ont été rendues'],...(mt?[]:[['reste','Il est resté dans le logement']])]},
+    {n:'date', l:'Clés rendues le', t:'date', v:mt?todayISO():b.fin.date, h:'Le délai de restitution du dépôt de garantie court de cette date (un mois si l\'état des lieux est conforme, deux mois sinon).'},
+    {n:'i', t:'info', l:'S\'il est resté, il occupe le logement <b>sans droit ni titre</b> : il doit une indemnité d\'occupation (l\'appli la compte, égale au loyer et aux charges). Ne relouez pas, ne changez pas les serrures, n\'enlevez pas ses affaires : seul le juge peut ordonner l\'expulsion.'}],'dp')}</form>`,
+    actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
+      if(v.rep==='parti'){ if(!v.date){ erreurForm('Indiquez la date de remise des clés.', 'date'); return false; } if(v.date>todayISO()){ erreurForm('La date ne peut pas être dans le futur.', 'date'); return false; } }
+      noterDepart(b, v.rep==='parti'?{parti:true, date:v.date}:{parti:false});
+      toast(v.rep==='parti'?'Départ noté : le bail passe en sortie (état des lieux, dépôt de garantie).':'Maintien dans les lieux noté : indemnité d\'occupation comptée chaque mois.', 6000); refresh(); }}],
+    onOpen:(bg)=>{ const t=()=>{ const r=bg.querySelector('[name=rep]').value; const f=bg.querySelector('[data-fname=date]'); if(f) f.style.display=r==='parti'?'':'none'; }; bg.addEventListener('change', t); t(); }});
+}
+/* A4, A7, A8 — Dossier pour l'avocat ou le tribunal : impression, ou archive ZIP avec toutes les pièces */
+function printDossierContentieux(bailId){
+  const d=dossierContentieux(bailId); if(!d) return;
+  const SP='<div class="saut-page"></div>'; printHtml(d.note+SP+d.html+SP+d.releve);
+}
+function openDossierAvocat(bailId){
+  const x=ctxBail(bailId); if(!x) return;
+  openModal({title:'Dossier pour l\'avocat ou le tribunal', body:`<p>Le dossier réunit une <b>note de synthèse</b> (chronologie, dette, demandes possibles, points de vigilance), le <b>bordereau de pièces</b> numérotées (en demande, puis en défense) et le <b>relevé du compte</b>.</p>
+    <ul class="small"><li><b>Imprimer</b> : la note, le bordereau et le relevé, à remettre avec les pièces.</li><li><b>Télécharger le dossier complet</b> : une archive ZIP avec chaque pièce en PDF, numérotée comme au bordereau, les fichiers du coffre-fort et les avis de réception joints. À transmettre à l'avocat ou à l'étude.</li></ul>
+    <p class="hint">Les pièces que l'appli n'a pas (acte original du commandement, bail signé s'il n'est pas scanné) restent marquées « à joindre ».</p>`,
+    actions:[{label:'Fermer'},{label:'🖨️ Imprimer', cls:'btn-ghost', onClick:()=>{ printDossierContentieux(bailId); return false; }},{label:'Télécharger le dossier complet', cls:'btn-teal', onClick:()=>{ exporterDossierAvocat(bailId); return false; }}]});
+}
+const _slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'piece';
+async function exporterDossierAvocat(bailId){
+  const d=dossierContentieux(bailId); if(!d) return;
+  toast('Préparation du dossier (une pièce après l\'autre)…', 8000);
+  const files=[]; const u8=async bl=>new Uint8Array(await bl.arrayBuffer());
+  const ext=n=>(String(n).match(/\.[A-Za-z0-9]{1,5}$/)||[''])[0];
+  const manque=[];
+  try{
+    files.push({name:'00 - Note de synthese et bordereau.pdf', data:await u8(await pdfBlob(d.note+'<div class="saut-page"></div>'+d.html, {title:'Dossier locatif'}))});
+    for(const p of d.pieces){
+      const nn=String(p.n).padStart(2,'0')+' - '+_slug(p.l);
+      if(p.releve){ files.push({name:nn+'.pdf', data:await u8(await pdfBlob(d.releve, {title:p.l}))}); continue; }
+      if(p.doc){ files.push({name:nn+'.pdf', data:await u8(await pdfBlob(await renderDocHtml(p.doc), {title:p.l}))});
+        let k=0; for(const pj of preuvesJointes(p.doc)){ const bl=await pieceBlob(pj); if(bl) files.push({name:nn+' - preuve '+(++k)+ext(pj.nom), data:await u8(bl)}); else manque.push(pj.nom); } }
+      let k=0; for(const f of (p.fichiers||[])){ const bl=await pieceBlob(f); if(bl) files.push({name:nn+(p.fichiers.length>1?' - '+(++k):'')+ext(f.nom), data:await u8(bl)}); else manque.push(f.nom); }
+    }
+  }catch(e){ console.error(e); toast('Le dossier n\'a pas pu être préparé ici : utilisez « Imprimer » et joignez les pièces vous-même.', 6000); return; }
+  downloadBlob(zipBlob(files), 'dossier-'+_slug(nomsLocataires(d.x.bail)).toLowerCase()+'-'+todayISO()+'.zip');
+  toast(plural(files.length,'fichier','fichiers')+' dans le dossier.'+(manque.length?' Introuvables sur cet appareil : '+manque.join(', ')+'.':''), 7000);
 }

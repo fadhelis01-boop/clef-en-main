@@ -34,12 +34,12 @@ async function printHtml(html){
 }
 async function pdfBlob(html, meta){
   const lib=await loadPdfLib();
-  const host=document.createElement('div'); host.className='pdfhost'; host.innerHTML=html; document.body.appendChild(host);
+  const host=document.createElement('div'); host.className='pdfhost'; host.innerHTML='<div class="pdfwrap">'+html+'</div>'; document.body.appendChild(host);
   await hydratePhotos(host);
   const p=piedDoc(host);
   try{
     return await lib().set({ margin:[12,12,17,12], image:{type:'jpeg', quality:0.85}, html2canvas:{scale:1.6, useCORS:true, backgroundColor:'#ffffff'},
-      jsPDF:{unit:'mm', format:'a4', orientation:'portrait', compress:true}, pagebreak:{mode:['css','legacy'], avoid:['tr','.sigrow','.photobox','h2','h3','.cartouche','.q-sign','.l-sign']} })
+      jsPDF:{unit:'mm', format:'a4', orientation:'portrait', compress:true}, pagebreak:{mode:['css','legacy'], before:['.copie-coloc','.copie-conjoint','.saut-page'], avoid:['tr','.sigrow','.photobox','h2','h3','.cartouche','.q-sign','.l-sign']} })
       .from(host.firstElementChild).toPdf().get('pdf').then(pdf=>{ if(p) piedPdf(pdf, p); if(meta) pdf.setProperties(Object.assign({creator:'Clef en Main'}, meta)); }).outputPdf('blob');
   } finally { host.remove(); }
 }
@@ -177,8 +177,10 @@ async function openEnvoi(docId){
       ${nonRecl?`<div class="infobox warn">${conseilNonReclame(doc)}${doc.type==='conge_bailleur'?' <button class="btn btn-sm btn-teal" id="rcCj">Lettre à l\'étude : signifier le congé</button>':''}</div>`:''}
       ${(multi?noms:['']).map((n,i)=>{ const r=(doc.recus||{})[n]||{}; return r.date?`<p class="small">${esc(n)} : reçu le ${fdate(r.date)}</p>`:formHtml([{n:'recu_'+i, l:multi?'Reçu par '+n+' le':'Reçu par le locataire le', t:'date', v:'', col:2},{n:'nr_'+i, l:'Pli revenu sans avoir été retiré'+(r.nonReclame?' (déjà noté)':''), t:'check', v:false, col:2}],'rc'+i); }).join('')}
       <div class="btnrow"><button class="btn btn-teal" id="rcSave">Noter</button></div>`}</div>`:''}
-    ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}`});
+    ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}
+    ${(doc.envois||[]).some(e=>['lrar','cj','main','simple'].includes(e.canal))?`<div class="card" id="pjBox"><h3>Preuve de l'envoi</h3><p class="small">Photographiez ou scannez l'avis de réception signé, la preuve de dépôt ou l'acte du commissaire de justice : il sera rangé avec la lettre et repris dans le dossier pour l'avocat.${preuvesJointes(doc).length?' <b>'+plural(preuvesJointes(doc).length,'preuve jointe','preuves jointes')+'.</b>':''}</p><label class="btn btn-ghost">Joindre l'avis de réception (photo ou PDF)<input type="file" id="pjAr" accept="image/*,application/pdf" multiple hidden></label></div>`:''}`});
   const panel=m.el.querySelector('#sendPanel');
+  const pja=m.el.querySelector('#pjAr'); if(pja) pja.onchange=async()=>{ if(!pja.files.length) return; await ajouterPieces(doc.bienId||x.bien.id, [...pja.files], 'preuve', doc.bailId, doc.id); m.close(); openEnvoi(doc.id); };
   const rd=m.el.querySelector('#reDate'); if(rd) rd.onclick=()=>{ try{ x._ref=doc.ref; doc.html=def.gen(x, doc.data||{}); doc.createdAt=todayISO(); upsert('docs', doc); toast('Lettre remise à la date du jour.'); m.close(); refresh(); openEnvoi(doc.id); }catch(e){ console.error(e); toast('Impossible de régénérer cette lettre.'); } };
   const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox'));
     const liste=(multi?noms:['']).map((n,i)=>({nom:multi?n:(noms[0]||''), date:v['recu_'+i]||'', nonReclame:!!v['nr_'+i]})).filter(z=>z.date||z.nonReclame);
@@ -227,6 +229,7 @@ async function openEnvoi(docId){
         <li>Signez-le et gardez une copie.</li>
         <li>Recommandé avec AR : au bureau de poste, ou en ligne sans vous déplacer (<a href="https://www.laposte.fr/lettre-recommandee-en-ligne" target="_blank" rel="noopener">lettre recommandée en ligne de La Poste</a> : vous déposez le PDF, La Poste imprime et distribue).</li>
         <li>Notez le numéro de suivi ci-dessous et conservez l'accusé de réception.</li></ol>
+        <p class="hint">Lettre recommandée <b>électronique</b> (LRE, reçue par e-mail) : elle ne vaut envoi au locataire, particulier, que s'il a accepté par écrit, au préalable, de recevoir des recommandés électroniques (article L100 du code des postes et des communications électroniques). Sans cet accord, utilisez le recommandé papier, même déposé en ligne.</p>
         ${formHtml([{n:'mode', l:'Type d\'envoi', t:'select', v:conseil==='lrar'?'lrar':'simple', o:[['lrar','Recommandé avec accusé de réception'],['simple','Lettre simple']], col:2},{n:'suivi', l:'N° de suivi / recommandé', t:'text', col:2}],'po')}
         <div class="btnrow"><button class="btn btn-ghost" id="poPrint">🖨️ Imprimer</button><button class="btn btn-ghost" id="poPdf">📄 PDF pour l'envoi en ligne</button><button class="btn btn-teal" id="poSave">Noter l'envoi</button></div>`;
       panel.querySelector('#poPrint').onclick=()=>printHtml(html);
@@ -272,7 +275,8 @@ function openDoc(type, bailId, preset){
   fields.forEach(f=>{ if(preset[f.n]!==undefined && f.t!=='info') f.v=preset[f.n]; });
   const blocked = fields.length===1 && fields[0].t==='info' && fields[0].cls==='warn';
   const mentionsBox=()=>{ const xx=ctxBail(bailId)||x; return x.bail.express||blocked?'':`<div class="mentions-zone">${mentionsHtml(mentionsManquantes(type, xx))}</div>`; };
-  openModal({ title:def.ic+' '+def.l, wide:true, body:`<p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))}</p>${mentionsBox()}<form class="docform" onsubmit="return false">${formHtml(fields,'d')}</form>`,
+  const avert = STATE.settings.avertiDoc ? '' : `<div class="infobox" id="avertDoc">Les modèles suivent les textes en vigueur au ${fdate(REG.version)}, mais l'appli ne connaît que ce que vous y avez saisi. Relisez chaque document avant de l'envoyer ; en cas de litige, faites-vous conseiller (ADIL, gratuit, ou avocat). <button type="button" class="linkbtn" onclick="STATE.settings.avertiDoc=todayISO(); save(); this.closest('.infobox').remove()">Compris</button></div>`;
+  openModal({ title:def.ic+' '+def.l, wide:true, body:`<p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))}</p>${avert}${mentionsBox()}<form class="docform" onsubmit="return false">${formHtml(fields,'d')}</form>`,
     actions: blocked ? [{label:'Fermer'}] : [
       {label:'Annuler'},
       {label:'👁️ Aperçu', cls:'btn-ghost', onClick:(c,bg)=>{ x=ctxBail(bailId)||x; const f=bg.querySelector('form'); const d=Object.assign({}, preset, formValues(f)); if(x.bail.express) expressAvantGen(type, x, d, true); if(def.prepare) def.prepare(x,d); if(docInvalide(def,x,d)) return false; previewDoc(def.gen(x,d), def.l); return false; }},
@@ -329,3 +333,20 @@ function openMailType(bailId, key){
 }
 /* Contrôle propre à un modèle (def.valid renvoie un message, ou {msg, champ}) : erreur affichée dans la fenêtre */
 function docInvalide(def, x, d){ const e=def.valid ? def.valid(x,d) : null; if(!e) return false; erreurForm(e.msg||e, e.champ); return true; }
+/* Archive ZIP sans compression (méthode « stockée ») : dossier de pièces pour l'avocat (audit A7) */
+const CRC_TABLE=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC_TABLE[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipParts(files){
+  const enc=s=>new Uint8Array(unescape(encodeURIComponent(s)).split('').map(ch=>ch.charCodeAt(0)));
+  const now=new Date(); const dt=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(); const tm=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  const parts=[], central=[]; let off=0;
+  for(const f of files){ const nm=enc(f.name), crc=crc32(f.data), sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(10,tm,true); h.setUint16(12,dt,true); h.setUint32(14,crc,true); h.setUint32(18,sz,true); h.setUint32(22,sz,true); h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(12,tm,true); c.setUint16(14,dt,true); c.setUint32(16,crc,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer), nm); off+=30+nm.length+sz; }
+  const csz=central.reduce((s,a)=>s+a.length,0);
+  const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csz,true); e.setUint32(16,off,true);
+  return parts.concat(central, [new Uint8Array(e.buffer)]);
+}
+function zipBlob(files){ return new Blob(zipParts(files), {type:'application/zip'}); }

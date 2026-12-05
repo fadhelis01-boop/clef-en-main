@@ -331,14 +331,16 @@ function genCaution(x, d){
   const g=(x.garants||[])[num(d.garant)||0] || {};
   const {bail}=x; const loyer=num(bail.loyerHC), ch=num(bail.charges);
   const indet = d.duree==='indeterminee';
+  const locs=bail.locataires||[]; const coloc=locs.length>1; const garanti=coloc ? nomPersonne(locs[num(d.pourLoc)||0]||locs[0]) : nomsLocataires(bail);
   return `<div class="docsheet bail">${papier(x,{nature:'Acte de cautionnement', paraphe:true, date:false})}
   <h1 class="center">Acte de cautionnement<br><small>${d.solidaire!==false?'Caution solidaire':'Caution simple'} — bail d'habitation</small></h1>
   <p><b>La caution :</b> ${esc(nomPersonne(g))}${g.dateNaissance?', née le '+fdate(g.dateNaissance):''}, demeurant ${esc(g.adresse||'—')}.</p>
   <p><b>Le bailleur (créancier) :</b> ${esc(nomBailleur(x.bl))}, ${esc(adresseBailleur(x.bl))}.</p>
-  <p><b>Le(s) locataire(s) garanti(s) :</b> ${esc(nomsLocataires(bail))}.</p>
+  <p><b>${coloc?'Le colocataire garanti':'Le(s) locataire(s) garanti(s)'} :</b> ${esc(garanti)}${coloc?' (colocation avec '+esc(locs.filter((l,i)=>i!==(num(d.pourLoc)||0)).map(nomPersonne).join(', '))+')':''}.</p>
   <p><b>Le bail :</b> logement situé ${esc(adresseBien(x.bien))}, bail ${esc(TYPES_BAIL[bail.type].l.toLowerCase())} prenant effet le ${fdate(bail.dateDebut)}${bail.dateSignature?', signé le '+fdate(bail.dateSignature):''}.</p>
   <h2>Engagement</h2>
-  <p>Je soussigné(e) ${esc(nomPersonne(g))} déclare me porter caution ${d.solidaire!==false?'solidaire, en renonçant aux bénéfices de discussion et de division,':''} pour le paiement du loyer, des charges, des réparations locatives et, le cas échéant, des indemnités d'occupation, frais de procédure et intérêts dus par le locataire au titre du bail désigné ci-dessus.</p>
+  <p>Je soussigné(e) ${esc(nomPersonne(g))} déclare me porter caution ${d.solidaire!==false?'solidaire, en renonçant aux bénéfices de discussion et de division,':''} pour le paiement du loyer, des charges, des réparations locatives et, le cas échéant, des indemnités d'occupation, frais de procédure et intérêts dus par ${coloc?esc(garanti)+', colocataire,':'le locataire'} au titre du bail désigné ci-dessus.</p>
+  ${coloc?`<p><b>Colocation (article 8-1 VI de la loi du 6 juillet 1989) :</b> le présent engagement garantit les obligations de ${esc(garanti)}. Si ${esc(garanti)} donne congé, l'engagement de la caution prend fin à la date d'effet du congé dès lors qu'un nouveau colocataire figure au bail ; à défaut, au plus tard six mois après cette date.</p>`:''}
   <table>
     <tr><td>Montant du loyer mensuel à la signature</td><td class="num">${eur(loyer)}</td></tr>
     <tr><td>Charges mensuelles</td><td class="num">${eur(ch)}</td></tr>
@@ -351,7 +353,7 @@ function genCaution(x, d){
   <p class="small">« Lorsque le cautionnement d'obligations résultant d'un contrat de location conclu en application du présent titre ne comporte aucune indication de durée ou lorsque la durée du cautionnement est stipulée indéterminée, la caution peut le résilier unilatéralement. La résiliation prend effet au terme du contrat de location, qu'il s'agisse du contrat initial ou d'un contrat reconduit ou renouvelé, au cours duquel le bailleur reçoit notification de la résiliation. »</p>
   <h2>Mention à recopier par la caution elle-même</h2>
   <p class="small">Article 2297 du Code civil et article 22-1 de la loi du 6 juillet 1989 : <b>à peine de nullité du cautionnement</b>, la caution écrit elle-même la mention ci-dessous (à la main, ou par une signature électronique qui garantit qu'elle en est l'auteur), avec le montant en chiffres et en toutes lettres. Le bailleur lui remet un exemplaire du bail.</p>
-  <p class="cadre">« Je m'engage en qualité de caution à payer au bailleur, ${esc(nomBailleur(x.bl))}, ce que lui doit ${esc(nomsLocataires(bail))} en cas de défaillance de sa part, dans la limite de la somme de ${eurosEnLettres(d.plafond)} (${eur(d.plafond)}) couvrant le paiement du principal et des accessoires, ${indet?'pour une durée indéterminée':'jusqu\'au '+fdate(d.dateFin)}.${d.solidaire!==false?' Je reconnais ne pouvoir exiger du bailleur qu\'il poursuive d\'abord le locataire ou qu\'il divise ses poursuites entre les cautions.':''} »</p>
+  <p class="cadre">« Je m'engage en qualité de caution à payer au bailleur, ${esc(nomBailleur(x.bl))}, ce que lui doit ${esc(garanti)} en cas de défaillance de sa part, dans la limite de la somme de ${eurosEnLettres(d.plafond)} (${eur(d.plafond)}) couvrant le paiement du principal et des accessoires, ${indet?'pour une durée indéterminée':'jusqu\'au '+fdate(d.dateFin)}.${d.solidaire!==false?' Je reconnais ne pouvoir exiger du bailleur qu\'il poursuive d\'abord le locataire ou qu\'il divise ses poursuites entre les cautions.':''} »</p>
   ${x.bien.gli?'<p class="small"><b>Rappel :</b> un bailleur assuré contre les loyers impayés ne peut exiger de caution, sauf si le locataire est étudiant ou apprenti.</p>':''}
   <p>Fait à ${esc(villeSignature(x))}, le ${fdate(d.date||todayISO())}, en deux exemplaires.</p>
   <div class="sigrow"><div class="sigbox">La caution<div class="line">Mention ci-dessus recopiée de sa main, puis signature</div></div><div class="sigbox">Le bailleur<div class="line">Signature</div></div></div>
@@ -432,7 +434,7 @@ function genQuittance(x, d){
   if(ligne.indemnite){ const jg=bailResilie(x.bail)||{};
     return `<div class="docsheet quittance">${papier(x,{nature:'Reçu', ref:x._ref||('R-'+d.mois)})}<h1>Reçu — indemnité d'occupation</h1><p class="q-periode">Période du ${fdate(ligne.debut)} au ${fdate(ligne.fin)}</p>
       <p>Je soussigné(e) <b>${esc(nomBailleur(x.bl))}</b> reconnais avoir reçu de <b>${esc(nomsLocataires(x.bail))}</b> la somme de <b>${eur(ligne.paye)}</b> (${eurosEnLettres(ligne.paye)}) au titre de l'indemnité d'occupation de ${monthLabel(d.mois)}${ligne.reste>0.005?', sur un total de '+eur(ligne.montant)+' (reste dû : '+eur(ligne.reste)+')':''}.</p>
-      <div class="legal">Le bail a été résilié au ${fdate(jg.resilieLe)} par jugement du ${fdate(jg.date)}. Ce reçu porte sur une indemnité d'occupation : il ne vaut ni quittance de loyer, ni renonciation au bénéfice du jugement, ni conclusion d'un nouveau bail.</div>
+      <div class="legal">${jg.resilieLe?`Le bail a été résilié au ${fdate(jg.resilieLe)} par jugement du ${fdate(jg.date)}.`:`Le bail a pris fin le ${fdate((x.bail.fin||{}).date)} ; l'occupant se maintient dans les lieux.`} Ce reçu porte sur une indemnité d'occupation : il ne vaut ni quittance de loyer, ni renonciation ${jg.resilieLe?'au bénéfice du jugement':'au congé ou à la fin du bail'}, ni conclusion d'un nouveau bail.</div>
       <div class="q-sign"><div>Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}</div><div class="q-nom">${esc(nomBailleur(x.bl))}</div></div></div>`; }
   const apl = num(d.apl);
   const loc = nomsLocataires(x.bail);
@@ -529,6 +531,7 @@ const DOCS = {
   acte_caution: { l:'Acte de cautionnement', g:'entree', ic:'🤝', envoi:'main', d:'L\'engagement écrit de la personne qui se porte garante.',
     show:x=>x.garants.some(g=>g.type==='personne'),
     f:(x)=>[ {n:'garant', l:'Caution', t:'select', o:x.garants.map((g,i)=>[i, nomPersonne(g)||'Garant '+(i+1)]).filter((_,i)=>x.garants[i].type==='personne')},
+      ...(x.locs.length>1?[{n:'pourLoc', l:'Colocataire garanti', t:'select', v:'0', o:x.locs.map((l,i)=>[String(i), nomPersonne(l)]), h:'En colocation, l\'acte doit désigner le colocataire garanti, sous peine de nullité (article 8-1 VI de la loi du 6 juillet 1989). Faites un acte par colocataire garanti.'}]:[]),
       {n:'solidaire', l:'Caution solidaire (recommandé : vous pouvez réclamer directement à la caution)', t:'check', v:true},
       {n:'plafond', l:'Montant maximal garanti (€)', t:'number', v:r2(totalMensuel(x.bail)*36), h:'Usuellement 3 ans de loyers et charges. Ce montant doit figurer dans l\'acte.', req:true, col:2},
       {n:'duree', l:'Durée', t:'select', v:'determinee', o:[['determinee','Durée déterminée'],['indeterminee','Durée indéterminée (résiliable par la caution)']], col:2},
@@ -606,7 +609,7 @@ const DOCS = {
     f:(x,p)=>{ const c=compteLocatif(x.bail); const imp=moisImpayes(x.bail);
       return [ {n:'niveau', l:'Niveau', t:'radio', v:String(p.niveau||1), o:[['1','Rappel amiable'],['2','Relance ferme']]},
         {n:'montant', l:'Montant dû (€)', t:'number', v:detteLoc(c), req:true, col:2},
-        {n:'periode', l:'Période(s) concernée(s)', t:'text', v:imp.map(l=>monthLabel(l.key)).join(', '), col:2}, ...infoCaf(c), ...champCopieSortis(x), envoiField(p.niveau>1?'lrar':'simple') ]; },
+        {n:'periode', l:'Période(s) concernée(s)', t:'text', v:imp.map(l=>monthLabel(l.key)).join(', '), col:2}, ...infoCaf(c), ...infoSurendettement(x), ...champCopieSortis(x), envoiField(p.niveau>1?'lrar':'simple') ]; },
     gen:(x,d)=>lettre(x,{envoi:d.envoi, objet:d.niveau==='2'?'Relance — loyer impayé':'Rappel — loyer non reçu', corps: d.niveau==='2'
       ? `<p>Malgré mon précédent rappel, je constate que la somme de <b>${eur(d.montant)}</b>, due au titre du loyer et des charges${periodeTxt(d.periode)}${horsCaf(x.bail)}, reste impayée à ce jour.</p><p>Je vous demande de régulariser cette situation sous 8 jours. Si vous rencontrez des difficultés, contactez-moi sans attendre : un échéancier peut être envisagé. Vous pouvez également solliciter le Fonds de solidarité pour le logement (FSL) de votre département, la CAF/MSA ou l'ADIL.</p><p>À défaut de règlement ou de proposition, je serai contraint(e) d'engager la procédure prévue par le bail.</p>`
       : `<p>Sauf erreur ou omission de ma part, je n'ai pas reçu le règlement de <b>${eur(d.montant)}</b> correspondant au loyer et aux charges${periodeTxt(d.periode)}${horsCaf(x.bail)}.</p><p>Il s'agit peut-être d'un simple oubli : je vous remercie de bien vouloir effectuer ce paiement dès que possible. Si vous rencontrez une difficulté passagère, n'hésitez pas à m'en parler afin que nous trouvions ensemble une solution.</p><p>Si votre règlement a été effectué entre-temps, merci de ne pas tenir compte de ce courrier.</p>${copieSortisHtml(x,d)}`}),
@@ -615,7 +618,7 @@ const DOCS = {
     f:(x)=>{ const c=compteLocatif(x.bail); const imp=moisImpayes(x.bail);
       return [ {n:'montant', l:'Loyers et charges dus (€)', t:'number', v:detteClauseLoc(c), req:true, col:2}, {n:'periode', l:'Période(s)', t:'text', v:imp.filter(l=>l.due>=c.limitePrescription).map(l=>monthLabel(l.key)).join(', '), col:2},
         {n:'autres', l:'Autres sommes dues : réparations (€)', t:'number', v:c.nonLocatif>0.005?c.nonLocatif:'', col:2, h:'Mentionnées à part : hors clause résolutoire. Jamais les frais de commissaire de justice, qui se demandent au juge.'},
-        {n:'delai', l:'Délai laissé (jours)', t:'number', v:8, col:2}, ...infoCaf(c, true), ...champCopieSortis(x), envoiField('lrar',['lrar','main']) ]; },
+        {n:'delai', l:'Délai laissé (jours)', t:'number', v:8, col:2}, ...infoCaf(c, true), ...infoDecence(x), ...infoSurendettement(x), ...champCopieSortis(x), envoiField('lrar',['lrar','main']) ]; },
     gen:(x,d)=>lettreEtConjoint(x,{envoi:d.envoi, objet:'Mise en demeure de payer', corps:`<p>Malgré mes relances, la somme de <b>${eur(d.montant)}</b>, correspondant aux loyers et charges impayés${periodeTxt(d.periode)}${horsCaf(x.bail)}, demeure due à ce jour.</p>
       <p><b>Par la présente, je vous mets en demeure de me régler cette somme dans un délai de ${esc(d.delai||8)} jours</b> à compter de la réception de ce courrier.</p>
       <p>À défaut, je mandaterai un commissaire de justice pour vous délivrer un commandement de payer visant la clause résolutoire du bail. Si les sommes ne sont pas réglées dans les ${delaiCommandement(x.bail).txt} suivant ce commandement, le bail pourra être résilié et votre expulsion demandée au juge des contentieux de la protection. ${(x.garants||[]).some(g=>g.type==='personne')?'La caution sera également informée et appelée en paiement.':''}</p>
@@ -637,12 +640,14 @@ const DOCS = {
     gen:(x,d)=>{ const n=Math.max(1,num(d.nb)); const m=r2(num(d.montant)/n); const rows=[]; for(let i=0;i<n;i++) rows.push([fdate(addMonths(d.debut,i)), eur(i===n-1? r2(num(d.montant)-m*(n-1)) : m)]);
       return `<div class="docsheet">${papier(x,{nature:'Protocole d\'accord', paraphe:true})}<h1>Protocole d'accord — plan d'apurement de la dette locative</h1>
       <p>Entre ${esc(nomBailleur(x.bl))}, bailleur, et ${esc(nomsLocataires(x.bail))}, locataire du logement situé ${esc(adresseBien(x.bien))}.</p>
-      <p>Le locataire <b>reconnaît devoir</b> au bailleur, à la date du ${fdate(todayISO())}, la somme de <b>${eur(d.montant)}</b> au titre des loyers et charges${horsCaf(x.bail)}. Cette reconnaissance interrompt la prescription (article 2240 du code civil).</p>
+      <p>Le locataire <b>reconnaît devoir</b> au bailleur, à la date du ${fdate(todayISO())}, la somme de <b>${eur(d.montant)}</b> (${eurosEnLettres(d.montant)}) au titre des loyers et charges${horsCaf(x.bail)}. Cette reconnaissance interrompt la prescription (article 2240 du code civil).</p>
       <p>Le locataire s'engage à régler cette dette <b>en plus du loyer courant</b>, selon l'échéancier suivant :</p>${tableau(rows,['Total', eur(d.montant)])}
       <p>En cas de non-respect d'une seule échéance ou de non-paiement du loyer courant, et quinze jours après une mise en demeure restée sans effet, la totalité du solde deviendra immédiatement exigible et le bailleur pourra reprendre la procédure de recouvrement.</p>
       ${(()=>{ const ep=etatProcedure(x.bail); return ep&&ep.commandementLe?`<p>Un commandement de payer visant la clause résolutoire a été signifié le ${fdate(ep.commandementLe)}. Le présent accord ne vaut pas renonciation du bailleur à ce commandement ni au bénéfice de la clause résolutoire.</p>`:''; })()}
       <p>Ce protocole n'est pas un titre exécutoire : en cas de défaillance, le bailleur devra saisir le juge. Les parties peuvent aussi lui demander de l'homologuer pour le rendre exécutoire (articles 1565 et 1567 du code de procédure civile).</p>
-      ${sigrow('Le bailleur','Le(s) locataire(s)')}</div>`; } },
+      <h2>Mention à écrire de la main ${(x.bail.locataires||[]).length>1?'de chaque locataire':'du locataire'}</h2><p class="small">Article 1376 du code civil : la somme due s'écrit en chiffres et en toutes lettres, de la main de celui qui s'engage. Modèle :</p><p class="cadre">« Bon pour reconnaissance de la somme de ${eurosEnLettres(d.montant)} (${eur(d.montant)}). »</p>
+      <p>Fait à ${esc(villeSignature(x))}, le ${fdate(todayISO())}, en ${(x.bail.locataires||[]).length+1} exemplaires originaux, dont un remis à chaque partie (article 1375 du code civil).</p>
+      ${sigrow('Le bailleur','Le(s) locataire(s)<br><span class="small">mention manuscrite ci-dessus, puis signature</span>')}</div>`; } },
   signalement_caf: { l:'Signalement d\'impayé à la CAF/MSA', g:'incident', ic:'🏛️', envoi:'lrar', d:'Obligatoire si l\'aide au logement vous est versée directement.',
     f:(x)=>{ const c=compteLocatif(x.bail); return [ {n:'organisme', l:'Organisme', t:'select', v:'CAF', o:[['CAF','CAF'],['MSA','MSA']], col:2}, {n:'allocataire', l:'N° d\'allocataire du locataire', t:'text', v:x.bail.numAllocataire||'', col:2}, {n:'montant', l:'Dette du locataire, hors aide attendue (€)', t:'number', v:detteLoc(c), col:2}, {n:'nbMois', l:'Nombre d\'échéances impayées', t:'number', v:moisImpayes(x.bail).length, col:2}, {n:'adresseOrg', l:'Adresse de l\'organisme', t:'textarea', v:''}, envoiField('lrar') ]; },
     gen:(x,d)=>lettre(x,{envoi:d.envoi, dest:{nom:d.organisme+' — service des aides au logement', adresse:esc(d.adresseOrg||'').replace(/\n/g,'<br>')}, objet:'Signalement d\'un impayé de loyer — allocataire n° '+esc(d.allocataire||'…'),
@@ -657,7 +662,7 @@ const DOCS = {
     f:(x, pre)=>{ const c=compteLocatif(x.bail); const dc=delaiCommandement(x.bail); const P=['payer','petite_creance','execution'];
       const conges=STATE.docs.filter(z=>z.bailId===x.bail.id && z.type==='conge_bailleur').sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
       const jg=x.bail.jugement||{}; const empl=(x.bail.locataires||[]).map(l=>l.employeur?nomPersonne(l)+' : '+l.employeur:'').filter(Boolean).join(' ; ');
-      return [ {n:'objet', l:'Que demandez-vous à l\'étude ?', t:'select', v:(pre&&pre.objet)||'payer', o:[['payer','Commandement de payer visant la clause résolutoire'],['assurer','Commandement de justifier de l\'assurance (article 7 g)'],['conge','Signifier un congé'],['constat','Constat (troubles, dégradations, occupation)'],['abandon','Logement abandonné (article 14-1)'],['petite_creance','Recouvrement d\'une petite créance (5 000 € au plus)'],['execution','Exécution d\'un jugement']]},
+      return [ {n:'objet', l:'Que demandez-vous à l\'étude ?', t:'select', v:(pre&&pre.objet)||'payer', o:[['payer','Commandement de payer visant la clause résolutoire'],['assurer','Commandement de justifier de l\'assurance (article 7 g)'],['conge','Signifier un congé'],['constat','Constat (troubles, dégradations, occupation)'],['abandon','Logement abandonné (article 14-1)'],['petite_creance','Recouvrement d\'une petite créance (5 000 € au plus)'],['execution','Exécution d\'un jugement'],['maintien','Locataire resté après la fin du bail']]},
         {n:'cj', l:'Nom et adresse de l\'étude', t:'textarea', v:(x.bail.procedure||{}).etude||''},
         {n:'montant', l:'Loyers et charges dus (€)', t:'number', v:detteClauseLoc(c), col:2, quand:P},
         {n:'autres', l:'Autres sommes : réparations… (€)', t:'number', v:c.nonLocatif>0.005?c.nonLocatif:'', col:2, quand:P, h:'Hors frais de commissaire de justice : ceux-là sont demandés au juge.'},
@@ -673,6 +678,7 @@ const DOCS = {
         {n:'tribunal', l:'Tribunal (ville)', t:'text', v:'', col:2, quand:['execution']},
         {n:'banque', l:'Banque du locataire, si vous la connaissez', t:'text', v:'', col:2, quand:['execution'], h:'D\'après ses virements ou prélèvements.'},
         {n:'employeur', l:'Employeur connu', t:'text', v:empl, col:2, quand:['execution'], h:'Depuis le 1er juillet 2025, la saisie des rémunérations est conduite par le commissaire de justice.'},
+        ...infoDecence(x), ...infoSurendettement(x),
         ...(x.bl.type==='indivision'?[{n:'infoIndiv', t:'info', l:'Indivision : la lettre est signée par les indivisaires. L\'ordre doit être donné par ceux qui détiennent au moins les deux tiers des droits indivis (article 815-3 du code civil) ; à défaut, par tous.'}]:[]) ]; },
     gen:(x,d)=>{ const o=d.objet||'payer'; const b=x.bail; const t=todayISO();
       const locs=(b.locataires||[]).map(nomPersonne); const cj=conjointLocataire(b); const dest=locs.concat(cj?[cj.nom]:[]);
@@ -709,6 +715,11 @@ const DOCS = {
         objet='Recouvrement d\'une petite créance (article L125-1 du code des procédures civiles d\'exécution)';
         corps=`<p>${qui}, ${locs.length>1?'restent':'reste'} me devoir <b>${eur(num(d.montant)+num(d.autres))}</b> arrêtés au ${fdate(t)}${num(d.autres)>0?' (dont '+eur(d.autres)+' d\'autres sommes que le loyer et les charges)':''}. Je vous remercie de mettre en œuvre la procédure simplifiée de recouvrement des petites créances. Je sais qu'elle suppose l'accord du débiteur ; à défaut, je saisirai le juge.</p>`;
         pj=pj.concat(['Décompte détaillé de la dette','Copies des relances et de la mise en demeure']);
+      } else if(o==='maintien'){
+        const f=b.fin||{}, cg=b.congeBailleur||{};
+        objet='Locataire se maintenant dans les lieux après la fin du bail';
+        corps=`<p>Le bail de ${qui}, a pris fin le <b>${fdate(f.date)}</b>${cg.recuLe?' par l\'effet du congé reçu le '+fdate(cg.recuLe)+(cg.motif?' (motif : '+({vente:'vente',reprise:'reprise',legitime:'motif légitime et sérieux'}[cg.motif]||cg.motif)+')':''):f.motif?' ('+esc(String(f.motif).toLowerCase())+')':''}. Le locataire se maintient dans les lieux sans droit ni titre.</p><p>Je vous remercie de lui signifier une sommation de quitter les lieux, puis de m'indiquer la suite à donner : assignation devant le juge des contentieux de la protection afin de faire constater la fin du bail, ordonner l'expulsion et fixer l'indemnité d'occupation.</p>`+chacun;
+        pj=pj.concat(['Congé et preuve de sa réception','Mise en demeure de quitter les lieux, le cas échéant','Décompte des indemnités d\'occupation']);
       } else {
         const jg=b.jugement||{}; const depuis=paiementsBail(b.id).filter(p=>d.dateJugement && p.date>=d.dateJugement); const tot=r2(depuis.reduce((s,p)=>s+num(p.montant),0));
         objet='Exécution d\'un jugement';
@@ -721,6 +732,26 @@ const DOCS = {
       return lettre(x,{envoi:'simple', dest:{nom:'Maître', adresse:esc(d.cj||'').replace(/\n/g,'<br>')}, civ:'Maître,', politesse:'Je vous prie d\'agréer, Maître, l\'expression de mes salutations distinguées.', objet,
         signataires:signatairesBailleur(x.bl, x.bien), corps, pj}) + (o==='constat'?'':ficheParties(x)); },
     after:(x,d)=>{ const p=x.bail.procedure=x.bail.procedure||{}; if(String(d.cj||'').trim()) p.etude=d.cj; if((d.objet||'payer')==='payer' && !p.commandementLe){ p.demandeLe=todayISO(); p.montant=num(d.montant); } upsert('baux', x.bail); } },
+  quitter_lieux: { l:'Mise en demeure de quitter les lieux', g:'sortie', ic:'🚪', envoi:'lrar', d:'Le bail a pris fin mais le locataire reste : indemnité d\'occupation, départ demandé.',
+    show:x=>!!maintienDansLesLieux(x.bail),
+    f:(x)=>[ {n:'delai', l:'Délai laissé (jours)', t:'number', v:8, col:2}, {n:'info', t:'info', l:'Cette lettre ne permet pas d\'expulser : seul le juge peut ordonner l\'expulsion, exécutée par un commissaire de justice. Ne changez pas les serrures et ne coupez ni l\'eau ni l\'électricité : c\'est un délit.'}, envoiField('lrar',['lrar','cj','main']) ],
+    gen:(x,d)=>{ const b=x.bail, f=b.fin||{}, cg=b.congeBailleur||{};
+      return lettreEtConjoint(x,{envoi:d.envoi, objet:'Mise en demeure de quitter les lieux — bail expiré le '+fdate(f.date), corps:`<p>Votre bail a pris fin le <b>${fdate(f.date)}</b>${cg.recuLe?', par l\'effet du congé que vous avez reçu le '+fdate(cg.recuLe):f.motif?' ('+esc(String(f.motif).toLowerCase())+')':''}. Vous occupez depuis lors le logement sans droit ni titre.</p>
+        <p>Vous êtes redevable, jusqu'à la libération effective des lieux et la restitution des clés, d'une indemnité d'occupation mensuelle de <b>${eur(totalMensuel(b))}</b>, égale au loyer et aux charges, sous réserve de sa fixation par le juge. Les sommes que vous versez sont reçues à ce titre et ne valent pas conclusion d'un nouveau bail.</p>
+        <p><b>Je vous mets en demeure de libérer les lieux et de me restituer les clés dans un délai de ${esc(d.delai||8)} jours</b> à compter de la réception de ce courrier, après un état des lieux de sortie dont nous conviendrons de la date.</p>
+        <p>À défaut, je saisirai le juge des contentieux de la protection afin qu'il constate la fin du bail et ordonne votre expulsion, et je demanderai la condamnation au paiement des indemnités d'occupation.</p>`}); },
+    mail:x=>({o:'Fin du bail — libération du logement', c:`Bonjour,\n\nVotre bail a pris fin le ${fdate((x.bail.fin||{}).date)}. Je vous adresse ce jour par lettre recommandée une mise en demeure de libérer le logement ; une copie est jointe.\n\n${nomBailleur(x.bl)}`}) },
+  creance_surendettement: { l:'Déclaration de créance (surendettement)', g:'incident', ic:'📑', envoi:'lrar', d:'Le dossier de surendettement du locataire est recevable : déclarez la dette à la commission.',
+    show:x=>!!surendettement(x.bail),
+    f:(x)=>{ const s=x.bail.surendettement||{}; const c=compteLocatif(x.bail, s.recevableLe||todayISO());
+      return [ {n:'dossier', l:'N° du dossier de surendettement', t:'text', v:s.numero||'', col:2}, {n:'montant', l:'Dette à la date de recevabilité (€)', t:'number', v:c.reclamable>0.005?c.reclamable:'', col:2},
+        {n:'adresseCom', l:'Adresse du secrétariat de la commission (Banque de France)', t:'textarea', v:'', h:'Elle figure sur le courrier de la commission qui vous informe de la recevabilité.'},
+        {n:'info', t:'info', l:'Déclarez toutes les sommes nées avant la recevabilité ; joignez le décompte. Le loyer courant reste dû après cette date. Vous pouvez contester l\'état des dettes ou les mesures dans les délais indiqués par la commission.'}, envoiField('lrar') ]; },
+    gen:(x,d)=>{ const s=x.bail.surendettement||{};
+      return lettre(x,{envoi:d.envoi, dest:{nom:'Commission de surendettement des particuliers', adresse:esc(d.adresseCom||'').replace(/\n/g,'<br>')}, objet:'Déclaration de créance'+(d.dossier?' — dossier n° '+esc(d.dossier):'')+' — '+esc(nomsLocataires(x.bail)),
+        corps:`<p>Je suis le bailleur de ${esc(nomsLocataires(x.bail))}, locataire du logement situé ${esc(adresseLogementComplete(x.bien))}, en vertu d'un bail du ${fdate(x.bail.dateSignature||x.bail.dateDebut)}.</p>
+        <p>Informé(e) de la recevabilité de son dossier${s.recevableLe?' le '+fdate(s.recevableLe):''}, je déclare une créance de <b>${eur(d.montant)}</b> au titre des loyers et charges impayés arrêtés à cette date, selon le décompte joint.</p>
+        <p>Le loyer mensuel en cours, de ${eur(totalMensuel(x.bail))} charges comprises, reste dû à chaque échéance. Je vous remercie de me tenir informé(e) des suites données au dossier.</p>`, pj:['Décompte détaillé de la dette','Copie du bail']}); } },
   troubles_voisinage: { l:'Mise en demeure — troubles de voisinage', g:'incident', ic:'🔊', envoi:'lrar', d:'Bruit, nuisances, plaintes de voisins.',
     f:()=>[ {n:'faits', l:'Faits constatés (dates, nature)', t:'textarea', req:true, rows:4}, {n:'infoConstat', t:'info', l:'Des faits que vous rapportez seul pèsent peu devant le juge. Rassemblez les plaintes écrites des voisins et faites dresser un constat par un commissaire de justice au moment des troubles (Saisine d\'un commissaire de justice › Constat).'}, envoiField('lrar') ],
     gen:(x,d)=>lettreEtConjoint(x,{envoi:d.envoi, objet:'Troubles de voisinage — mise en demeure', corps:`<p>Mon attention a été attirée sur les faits suivants : ${esc(d.faits)}.</p><p>Je vous rappelle que l'article 7 b) de la loi du 6 juillet 1989 vous oblige à user paisiblement du logement. Le bailleur est lui-même tenu de faire cesser les troubles causés aux voisins par ses locataires.</p><p>Je vous mets en demeure de faire cesser ces troubles immédiatement. À défaut, je pourrai demander au juge la résiliation du bail.</p>`}) },
@@ -1007,3 +1038,106 @@ const GROUPES_DOCS = [
 ];
 /* types de la v1 */
 DOCS.solde = DOCS.restitution_depot; DOCS.conge = DOCS.accuse_conge;
+/* =====================================================================================
+   DOSSIER POUR LE TRIBUNAL ET L'AVOCAT (audit « avocat » A4, A7, A8)
+   Bordereau numéroté (pièces en demande, puis pièces en défense), note de synthèse,
+   et liste des fichiers à joindre (documents de l'appli, pièces du coffre-fort).
+   ===================================================================================== */
+function garantiesTxt(b){ const g=(b.garants||[]).map(x=>x.type==='visale'?'Visale':x.type==='personne'?'caution '+[x.prenom,x.nom].filter(Boolean).join(' '):x.type).filter(Boolean); if(bienDe(b).gli) g.push('assurance loyers impayés'); return g.join(', ')||'aucune'; }
+const CANAUX_PREUVE={mail:'e-mail',lrar:'lettre recommandée AR',simple:'lettre simple',main:'remise en main propre',cj:'commissaire de justice'};
+function preuvesJointes(doc){ return (STATE.pieces||[]).filter(p=>p.docId===doc.id); }
+function preuveEnvoi(d){ const e=(d.envois||[]).filter(z=>CANAUX_PREUVE[z.canal]);
+  const aj=preuvesJointes(d).length;
+  return (e.length?e.map(z=>CANAUX_PREUVE[z.canal]+' le '+fdateCourt(z.date.slice(0,10))+(z.detail?(z.canal==='lrar'?' (n° '+esc(z.detail)+')':' ('+esc(z.detail)+')'):'')).join(' ; '):'<span class="neg">envoi non enregistré</span>')
+    +(d.recuLe?' ; reçu le '+fdateCourt(d.recuLe):'')+((d.envois||[]).some(z=>z.canal==='lrar'||z.canal==='cj')?(aj?' ; <b>preuve jointe</b>':' ; <i>avis de réception à joindre</i>'):''); }
+function dossierContentieux(bailId){
+  const x=ctxBail(bailId); if(!x) return null; const b=x.bail; const c=compteLocatif(b); const t=todayISO();
+  const docs=STATE.docs.filter(d=>d.bailId===b.id).sort((a,z)=>(a.createdAt||'').localeCompare(z.createdAt||''));
+  const de=(...types)=>docs.filter(d=>types.includes(d.type));
+  const pieces=[];
+  const ajoute=(l, d, note, sect)=>pieces.push({l, date:d?d.createdAt:'', preuve:d?preuveEnvoi(d):'', note:note||'', doc:d||null, sect:sect||'demande'});
+  const contrat=de('contrat_bail')[0]; const scan=(typeof piecesDuBien==='function'?piecesDuBien(b.bienId):[]).filter(p=>p.categorie==='bail' && (!p.bailId || p.bailId===b.id));
+  pieces.push({l:'Contrat de bail'+(b.dateSignature?' signé le '+fdate(b.dateSignature):''), date:b.dateSignature||b.dateDebut, preuve:'', note:scan.length?'exemplaire signé : coffre-fort':'à joindre (exemplaire signé)', doc:scan.length?null:contrat||null, fichiers:scan, sect:'demande'});
+  de('avenant').forEach(d=>ajoute('Avenant au bail', d));
+  de('acte_caution').forEach(d=>ajoute('Acte de cautionnement', d, (b.locataires||[]).length>1 && !(d.data&&d.data.pourLoc!==undefined&&d.data.pourLoc!=='')?'colocataire garanti non désigné (article 8-1 VI)':''));
+  const edlE=de('etat_lieux_entree')[0]; pieces.push({l:'État des lieux d\'entrée', date:edlE?edlE.createdAt:'', preuve:'', note:edlE?((edlE.data||{}).contradictoire&&edlE.data.contradictoire!=='present'?'non contradictoire':''):'à joindre', doc:edlE||null, sect:'demande'});
+  de('etat_lieux_sortie').forEach(d=>ajoute('État des lieux de sortie', d, (d.data||{}).contradictoire&&d.data.contradictoire!=='present'?'non contradictoire':''));
+  pieces.push({l:'Relevé du compte locatif arrêté au '+fdate(t)+' (joint)', date:t, preuve:'', note:'', releve:true, sect:'demande'});
+  de('revision_irl').forEach(d=>ajoute('Révision du loyer', d));
+  de('demande_assurance').forEach(d=>ajoute((d.data||{}).niveau==='pourcompte'?'Mise en demeure : attestation d\'assurance':'Demande d\'attestation d\'assurance', d));
+  de('relance','mise_en_demeure','info_caution','signalement_caf','echeancier','troubles_voisinage','manquement','demande_justificatif','saisine_cdc','mandat_commissaire','constat_edl','conge_bailleur','accuse_conge','quitter_lieux','creance_surendettement').forEach(d=>ajoute((DOCS[d.type]||{}).l||d.type, d));
+  const pr=b.procedure||{}; const ep=etatProcedure(b);
+  pieces.push({l:'Commandement de payer délivré par le commissaire de justice', date:pr.commandementLe||'', preuve:ep&&ep.commandementLe?'délai jusqu\'au '+fdateCourt(ep.fin):'', note:'à joindre (acte original)'+((b.garants||[]).some(g=>g.type==='personne')?', avec sa dénonciation à la caution'+(pr.denonceLe?' du '+fdate(pr.denonceLe):''):''), sect:'demande'});
+  if(pr.assignationLe) pieces.push({l:'Assignation', date:pr.assignationLe, preuve:pr.prefetLe?'notifiée au préfet le '+fdateCourt(pr.prefetLe):'', note:'à joindre', sect:'demande'});
+  if(b.aplTiersPayant || c.cafAttendue>0.01) pieces.push({l:'Échanges avec la CAF/MSA (signalement de l\'impayé, maintien de l\'aide)', date:'', preuve:'', note:'à joindre', sect:'demande'});
+  /* Pièces en défense : ce que le locataire opposera (décence, travaux, charges, assurance) */
+  const bi=x.bien||{}; const dg=bi.diagnostics||{};
+  const cl=typeof dpeClasse==='function'?dpeClasse(bi):'';
+  pieces.push({l:'Diagnostic de performance énergétique'+(cl?' (classe '+cl+')':''), date:dg.dpe||'', preuve:'', note:risqueDecence(x)?'logement non décent d\'après ce DPE : voir la note':'', sect:'defense'});
+  (REG.diagnostics||[]).filter(dd=>dd.k!=='dpe' && dg[dd.k]).forEach(dd=>pieces.push({l:dd.l, date:dg[dd.k], preuve:'', note:'', sect:'defense'}));
+  de('avis_travaux','reponse_travaux','autorisation_travaux').forEach(d=>ajoute((DOCS[d.type]||{}).l||d.type, d, '', 'defense'));
+  de('regularisation_charges').forEach(d=>ajoute('Régularisation des charges'+((d.data||{}).annee?' '+d.data.annee:''), d, 'avec les justificatifs des dépenses', 'defense'));
+  if(b.assuranceEcheance) pieces.push({l:'Attestation d\'assurance du locataire (valable jusqu\'au '+fdate(b.assuranceEcheance)+')', date:'', preuve:'', note:'', sect:'defense'});
+  (typeof piecesDuBien==='function'?piecesDuBien(b.bienId):[]).filter(p=>(!p.bailId || p.bailId===b.id) && p.categorie!=='bail' && !p.docId)
+    .forEach(p=>pieces.push({l:(CAT_PIECES[p.categorie]||'Pièce')+' : '+p.nom, date:p.date, preuve:'', note:'coffre-fort', fichiers:[p], sect:'defense'}));
+  pieces.forEach((p,i)=>p.n=i+1);
+  const ligne=p=>`<tr><td>${p.n}</td><td>${esc(p.l)}${p.note?' <i class="small">— '+esc(p.note)+'</i>':''}</td><td>${p.date?fdateCourt(p.date):''}</td><td class="small">${p.preuve}</td></tr>`;
+  const dc=delaiCommandement(b); const imp=moisImpayes(b).filter(m=>!m.due || m.due>=c.limitePrescription);
+  const html=`<div class="docsheet">${papier(x,{nature:'Bordereau de pièces'})}<h1>Dossier locatif — bordereau de pièces</h1><p class="small">Arrêté au ${fdate(t)}</p>
+    <h2>Résumé</h2><table class="kv">
+      <tr><th>Bail</th><td>${esc(TYPES_BAIL[b.type].l)} conclu le ${fdate(b.dateSignature||b.dateDebut)}, prise d'effet le ${fdate(b.dateDebut)} — délai du commandement pour ce bail : ${dc.txt}${dc.ancien?' (bail antérieur au 29 juillet 2023)':''}</td></tr>
+      <tr><th>Loyer et charges actuels</th><td>${eur(totalMensuel(b))} par mois</td></tr>
+      <tr><th>Dette de loyers et charges</th><td><b>${eur(c.detteClause)}</b>${imp.length?' ('+(imp.length>4?imp.length+' échéances, de '+monthLabel(imp[0].key)+' à '+monthLabel(imp[imp.length-1].key):imp.map(m=>monthLabel(m.key)).join(', '))+')':''}</td></tr>
+      ${c.nonLocatif>0.01?`<tr><th>Autres sommes</th><td>${eur(c.nonLocatif)} (réparations : hors clause résolutoire)</td></tr>`:''}
+      ${c.prescrit>0.01?`<tr><th>Part prescrite</th><td>${eur(c.prescrit)} antérieurs au ${fdate(c.limitePrescription)}, non réclamés</td></tr>`:''}
+      ${c.cafAttendue>0.01?`<tr><th>Aide au logement attendue</th><td>${eur(c.cafAttendue)} (non réclamés au locataire)</td></tr>`:''}
+      ${c.fraisProcedure>0.01?`<tr><th>Frais de procédure avancés</th><td>${eur(c.fraisProcedure)} (à demander au titre des dépens)</td></tr>`:''}
+      ${ep&&ep.commandementLe?`<tr><th>Commandement de payer</th><td>signifié le ${fdate(ep.commandementLe)}, délai jusqu'au ${fdate(ep.fin)}${ep.expire?(ep.regle?' : dette réglée dans le délai':' : '+eur(ep.detteFin)+' restaient dus à l\'échéance'):''} ; reçu depuis : ${eur(ep.payeDansDelai)}</td></tr>`:''}
+      ${interetsTxt(b)?`<tr><th>Intérêts</th><td>${esc(interetsTxt(b))}</td></tr>`:''}
+      ${risqueDecence(x)?`<tr><th>Décence</th><td class="neg">${esc(risqueDecence(x))}</td></tr>`:''}
+      ${surendettementTxt(b)?`<tr><th>Surendettement</th><td>${esc(surendettementTxt(b))}</td></tr>`:''}
+      <tr><th>Garanties</th><td>${esc(garantiesTxt(b))}</td></tr>
+    </table>
+    <h2>Pièces</h2><table><tr><th>N°</th><th>Pièce</th><th>Date</th><th>Envoi et réception</th></tr>${pieces.filter(p=>p.sect==='demande').map(ligne).join('')}
+      <tr><td colspan="4"><b>Pièces en défense</b> <span class="small">— ce que le locataire peut opposer : décence, travaux, charges, assurance</span></td></tr>${pieces.filter(p=>p.sect==='defense').map(ligne).join('')}</table>
+    <p class="small">Joignez les avis de réception des lettres recommandées et les actes du commissaire de justice. Personnes morales (hors SCI familiale) : saisine de la CCAPEX deux mois avant l'assignation ; dans tous les cas, l'assignation est notifiée au préfet au moins six semaines avant l'audience (article 24 de la loi du 6 juillet 1989).</p></div>`;
+  return {x, c, html, note:noteAvocatHtml(x, c), releve:releveHtml(x, c), pieces};
+}
+/* Note de synthèse pour l'avocat (A8) : chronologie, dette, demandes possibles, points de vigilance */
+function noteAvocatHtml(x, c){
+  const b=x.bail, t=todayISO(); c=c||compteLocatif(b);
+  const ev=[]; const add=(d,l)=>{ if(d) ev.push({d:String(d).slice(0,10), l}); };
+  add(b.dateSignature||b.dateDebut, 'Signature du bail ('+(TYPES_BAIL[b.type]||{l:'bail'}).l.toLowerCase()+'), prise d\'effet le '+fdate(b.dateDebut));
+  const imp=moisImpayes(b); if(imp.length) add(imp[0].due, 'Première échéance restée impayée : '+monthLabel(imp[0].key));
+  STATE.docs.filter(d=>d.bailId===b.id && ['relance','mise_en_demeure','info_caution','signalement_caf','echeancier','conge_bailleur','mandat_commissaire','troubles_voisinage','manquement','quitter_lieux','creance_surendettement','saisine_cdc'].includes(d.type))
+    .forEach(d=>add(d.createdAt, ((DOCS[d.type]||{}).l||d.type)+((d.envois||[]).some(e=>CANAUX_PREUVE[e.canal])?'':' (envoi non noté)')+(d.recuLe?', reçu le '+fdate(d.recuLe):'')));
+  const p=b.procedure||{}; add(p.commandementLe,'Commandement de payer signifié'); add(p.denonceLe,'Dénonciation à la caution'); add(p.assignationLe,'Assignation'); add(p.prefetLe,'Notification au préfet'); add(p.audienceLe,'Audience');
+  if(b.fin&&b.fin.date&&b.maintien) add(b.fin.date,'Fin du bail ; le locataire se maintient dans les lieux');
+  const sd=surendettement(b); if(sd){ add(sd.recevableLe,'Dossier de surendettement recevable'); add(sd.effaceLe,'Effacement des dettes'); }
+  const j=b.jugement||{}; add(j.date,'Jugement'); add(j.signifieLe,'Signification du jugement'); add(j.cqlLe,'Commandement de quitter les lieux');
+  ev.sort((a,z)=>a.d.localeCompare(z.d));
+  const six=addMonths(t,-6); const recents=paiementsBail(b.id).filter(z=>z.date>=six);
+  const ep=etatProcedure(b);
+  const md=miseEnDemeureRef(b);
+  const demandes=[
+    ep&&ep.expire&&!ep.regle ? 'Constat de l\'acquisition de la clause résolutoire au '+fdate(addDays(ep.fin,1))+' (lendemain de l\'échéance du commandement), à titre subsidiaire résiliation judiciaire' : (b.maintien?'Validation du congé et constat que le locataire est occupant sans droit ni titre depuis le '+fdate(b.maintien.depuis):'Résiliation du bail (clause résolutoire après commandement, ou résiliation judiciaire)'),
+    'Expulsion du locataire et de tout occupant de son chef, au besoin avec le concours de la force publique ; sort des meubles selon les articles L433-1 et suivants du code des procédures civiles d\'exécution',
+    'Indemnité d\'occupation mensuelle égale au loyer et aux charges ('+eur(totalMensuel(b))+'), jusqu\'à la libération effective des lieux',
+    'Arriéré de loyers et charges : '+eur(c.detteClause)+' arrêtés au '+fdate(t)+(c.nonLocatif>0.01?' ; autres sommes : '+eur(c.nonLocatif):''),
+    'Intérêts au taux légal'+(md&&md.recuLe?' à compter du '+fdate(md.recuLe)+' (réception de la mise en demeure)':' à compter de la mise en demeure ou de l\'assignation')+', avec capitalisation (article 1343-2 du code civil)',
+    'Article 700 du code de procédure civile (frais d\'avocat et autres frais non compris dans les dépens)',
+    'Dépens, dont le coût du commandement de payer'+(c.fraisProcedure>0.01?' ('+eur(c.fraisProcedure)+' avancés)':''),
+  ];
+  return `<div class="docsheet">${papier(x,{nature:'Note de synthèse'})}<h1>Note de synthèse pour l'avocat</h1><p class="small">Établie le ${fdate(t)} à partir des données de l'appli ; dates et montants à vérifier sur les pièces.</p>
+    <h2>Chronologie</h2><table>${ev.map(e=>`<tr><td>${fdateCourt(e.d)}</td><td>${esc(e.l)}</td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>'}</table>
+    <h2>Dette</h2><p>Loyers et charges : <b>${eur(c.detteClause)}</b>${c.nonLocatif>0.01?' ; autres sommes : '+eur(c.nonLocatif):''}${c.fraisProcedure>0.01?' ; frais de procédure avancés : '+eur(c.fraisProcedure):''}${c.prescrit>0.01?' ; part prescrite écartée : '+eur(c.prescrit):''}${c.cafAttendue>0.01?' ; aide CAF attendue : '+eur(c.cafAttendue):''}.</p>
+    <p>Paiements des six derniers mois : ${recents.length?recents.map(z=>fdateCourt(z.date)+' : '+eur(z.montant)).join(' ; '):'aucun'}. <span class="small">Le juge en tient compte pour accorder des délais (jusqu'à trois ans si le locataire a repris le paiement du loyer courant).</span></p>
+    <h2>Demandes possibles</h2><ul>${demandes.map(d=>'<li>'+esc(d)+'</li>').join('')}</ul>
+    <h2>Points de vigilance</h2><ul>
+      <li>Le jugement est exécutoire par provision, de droit (article 514 du code de procédure civile) : l'appel ne suspend pas l'exécution, sauf décision contraire.</li>
+      ${risqueDecence(x)?'<li>'+esc(risqueDecence(x))+'</li>':''}
+      ${surendettementTxt(b)?'<li>'+esc(surendettementTxt(b))+'</li>':''}
+      ${cautionsColocARefaire(b).length?'<li>Acte de cautionnement en colocation sans colocataire désigné : nullité possible (article 8-1 VI de la loi du 6 juillet 1989).</li>':''}
+      ${b.chargesType!=='forfait'&&typeof exercicesARegulariser==='function'&&exercicesARegulariser(b).length?'<li>Charges : '+plural(exercicesARegulariser(b).length,'exercice')+' non régularisé'+(exercicesARegulariser(b).length>1?'s':'')+' ; provisions contestables.</li>':''}
+      <li>Assignation notifiée au préfet au moins six semaines avant l'audience ; bailleur personne morale (hors SCI familiale) : CCAPEX saisie deux mois avant.</li></ul></div>`;
+}

@@ -87,6 +87,20 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.13.0 (audit « avocat » du 6 décembre 2026)
+
+- **Caution en colocation** : l'acte de cautionnement désigne le colocataire garanti (article 8-1 VI de la loi du 6 juillet 1989), un acte par colocataire. Les actes établis avant cette version sont signalés « à refaire ».
+- **Fin du bail** : le départ du locataire n'est plus présumé. À la date de fin, l'appli demande s'il est parti (date de remise des clés) ou resté. S'il reste, il est occupant sans droit ni titre : indemnité d'occupation comptée chaque mois, lettre « Mise en demeure de quitter les lieux », saisine de l'étude.
+- **Plan d'apurement** : somme écrite en lettres, mention « Bon pour reconnaissance de la somme de… » à écrire de la main du locataire, nombre d'exemplaires originaux (article 1375 du code civil).
+- **Décence** : avec un DPE G (ou un logement noté non décent), la mise en demeure et la saisine de l'étude préviennent du risque avant d'engager des frais.
+- **Surendettement du locataire** : recevabilité, plan ou effacement dans « Suivi de la procédure ». Alerte, lettre « Déclaration de créance », et la dette effacée sort du compte.
+- **Dossier pour l'avocat** : note de synthèse (chronologie, dette, paiements récents, demandes possibles dont l'article 700, points de vigilance), bordereau en deux parties (pièces en demande, pièces en défense) et **dossier complet en ZIP** : chaque pièce en PDF, numérotée comme au bordereau, avec les fichiers du coffre-fort.
+- **Avis de réception** : bouton « Joindre l'avis de réception » dans la fenêtre d'envoi ; la preuve est rangée avec la lettre et reprise dans le dossier.
+- **Après le jugement** : l'appel ne suspend pas l'exécution (exécution provisoire de droit, article 514 du code de procédure civile), sauf si le jugement l'écarte (case à cocher).
+- **Lettre envoyée** : sa suppression demande une confirmation qui rappelle qu'elle sert de preuve.
+- **Lettres à plusieurs exemplaires** (colocataires, conjoint) : le PDF contient désormais tous les exemplaires, pas seulement le premier.
+- Accueil : « Contrats établis d'après les textes en vigueur », réserve et **mentions légales** (aussi dans Réglages). Envoi par la Poste : la lettre recommandée électronique suppose l'accord écrit préalable du locataire.
+
 ## Nouveautés 2.12.0 (audit « commissaire de justice » du 5 décembre 2026)
 
 - **Colocataires : un exemplaire chacun.** Le congé, la mise en demeure et la mise en demeure pour troubles sortent en une lettre par locataire (plus celle du conjoint connu). La réception se note pour chaque destinataire ; le délai court de la dernière.
