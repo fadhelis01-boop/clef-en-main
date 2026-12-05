@@ -5,8 +5,8 @@
    de sécurité. Rien n'est envoyé sur Internet.
    ===================================================================================== */
 const CAT_PIECES = {
-  bail:'Bail signé et avenants', diag:'Diagnostics', assurance:'Assurances (locataire, PNO)', locataire:'Dossier du locataire retenu',
-  copro:'Copropriété (décomptes, PV d\'assemblée)', facture:'Factures et devis', courrier:'Courriers reçus', fiscal:'Impôts (taxe foncière…)', photo:'Photos', preuve:'Avis de réception et actes', autre:'Autre'
+  bail:'Bail signé et avenants', edl:'États des lieux signés', diag:'Diagnostics', assurance:'Assurances (locataire, PNO)', locataire:'Dossier du locataire retenu',
+  copro:'Copropriété (décomptes, PV d\'assemblée)', facture:'Factures et devis', courrier:'Courriers reçus', fiscal:'Impôts (taxe foncière…)', photo:'Photos', preuve:'Avis de réception et actes', sinistre:'Sinistres (constat, photos, échanges)', autre:'Autre'
 };
 const PIECE_MAX = 15*1048576;
 function piecesDuBien(bienId){ return (STATE.pieces||[]).filter(p=>p.bienId===bienId).sort((a,b)=>(b.date||'').localeCompare(a.date||'')); }

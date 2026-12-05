@@ -87,6 +87,19 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.14.0 (audit « propriétaire débutant » n° 2 du 6 décembre 2026)
+
+- **Dépôt de garantie noté à part** : champ « dont dépôt de garantie » dans « Encaisser », bouton sur la fiche du bail. Si un virement de l'entrée contient le dépôt, l'appli le repère et propose de le mettre à part : il n'est plus compté comme loyer (plus de mois « payés » à tort ni de quittance possible pour ces mois).
+- **État des lieux d'entrée** : alerte urgente dès l'entrée du locataire tant qu'il manque (ou bouton « fait sur papier », puis scan dans le coffre-fort, nouvelle catégorie « États des lieux signés »).
+- **Contrat de bail** : il fait partie des éléments à réunir avant « Le bail est signé », et une alerte signale un bail actif sans contrat ni scan.
+- **Bilan du meublé** : recettes à déclarer charges comprises (provisions, forfaits, régularisations) ; au réel, toutes les charges payées se déduisent. Le texte propre à la location vide est signalé comme tel.
+- **Conjoint du locataire** : l'assistant demande si le locataire seul est marié ou pacsé ; le conjoint reçoit alors son exemplaire des congés et mises en demeure.
+- **Nouveau guide « Un sinistre dans le logement »** (dégât des eaux, incendie : qui déclare, constat amiable, PNO, syndic), et catégorie « Sinistres » dans le coffre-fort.
+- **Choisir un locataire** : évaluer un dossier (repères, mêmes critères pour tous, RGPD) et arnaques fréquentes (trop-perçu, faux justificatifs).
+- **Signer à distance** : ce que vaut une signature électronique, dans l'étape « Signer le bail ».
+- **Zone tendue** : case « pas de locataire dans les 18 derniers mois » pour une première location ; taxe sur les logements vacants signalée pour un logement libre.
+- Le parcours « Ma première location » reste affiché tant qu'une étape essentielle manque (état des lieux, assurance, dépôt…).
+
 ## Correctif 2.13.1
 
 - **Date des envois** : un envoi, une remise ou une réception notés entre minuit et 1 h (2 h en été) étaient datés de la veille, parce que l'heure était lue en temps universel. Ils sont désormais datés du jour local, y compris les envois déjà enregistrés (historique du document, bordereau, note pour l'avocat). Même correction pour la date de la dernière copie de sécurité et la corbeille.

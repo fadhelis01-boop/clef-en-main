@@ -345,7 +345,7 @@ function controlesBail(bail, bien){
   // zone tendue / relocation / gel F-G
   if(bien.zoneTendue && bail.type!=='mobilite'){
     const prec=num(bail.dernierLoyer);
-    if(!prec) add('warn','Zone tendue : indiquez le loyer du précédent locataire (mention obligatoire si départ depuis moins de 18 mois).');
+    if(!prec){ if(!bail.sansLocatairePrecedent) add('warn','Zone tendue : indiquez le loyer du précédent locataire (mention obligatoire si départ depuis moins de 18 mois), ou cochez « Pas de locataire dans les 18 derniers mois ».'); }
     else if(loyer>prec+0.005 && !bail.justifHausse) add('err',`Zone tendue : le loyer (${eur(loyer)}) dépasse celui de l'ancien locataire (${eur(prec)}). Hausse possible seulement après travaux importants, révision non appliquée ou loyer sous-évalué — à justifier.`);
   }
   if((cl==='F'||cl==='G') && num(bail.dernierLoyer) && loyer>num(bail.dernierLoyer)+0.005) add('err',`Logement ${cl} : le loyer ne peut pas dépasser celui du locataire précédent (gel des loyers des passoires énergétiques).`);
@@ -389,12 +389,14 @@ function prerequisSignature(bail, bien){
   if(enc.actif && !(num(enc.loyerRef)&&num(enc.loyerRefMaj))) out.push({k:'enc', c:'Plafonds de l\'encadrement', fix:'bien', t:'Encadrement des loyers : loyer de référence et loyer de référence majoré à indiquer (ils figurent dans le bail).'});
   const cautions=(bail.garants||[]).filter(g=>g.type==='personne');
   if(cautions.some(g=>!(g.nom&&g.adresse))) out.push({k:'caution_adr', c:'Adresse de la caution', fix:'bail', t:'Caution : nom et adresse complète à indiquer.'});
+  if(contratManquant(bail)) out.push({k:'contrat', c:'Contrat de bail à établir', fix:'contrat', t:'Contrat de bail non établi : préparez-le dans l\'appli (ou ajoutez le scan du bail papier signé dans le coffre-fort, catégorie « Bail signé »).'});
   if(cautions.length && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='acte_caution')) out.push({k:'caution', c:'Acte de cautionnement', fix:'caution', t:'Acte de cautionnement à préparer et à faire signer : sans lui, la caution n\'est pas engagée.'});
   return out;
 }
 function ouvrirPrerequis(fix, bail){
   if(fix==='bien') return openBienForm(bail.bienId);
   if(fix==='caution') return openDoc('acte_caution', bail.id);
+  if(fix==='contrat') return openDoc('contrat_bail', bail.id);
   return editBail(bail.id);
 }
 
@@ -491,7 +493,7 @@ function computeAlerts(){
   biensActifs().forEach(bien=>{
     const bail=bailCourant(bien.id);
     const cl=dpeClasse(bien);
-    if(!bail){ alerte(L,3,bien,null,'Bien libre : '+nomBien(bien), 'Aucun bail en cours. Vous pouvez préparer la prochaine location.', [{l:'Louer ce bien', fn:()=>startAssistantBail(bien.id)}]); }
+    if(!bail){ alerte(L,3,bien,null,'Bien libre : '+nomBien(bien), 'Aucun bail en cours. Vous pouvez préparer la prochaine location.'+(bien.zoneTendue?' Zone tendue : un logement vide depuis plus d\'un an au 1er janvier peut être soumis à la taxe sur les logements vacants (article 232 du code général des impôts), sauf vacance indépendante de votre volonté.':''), [{l:'Louer ce bien', fn:()=>startAssistantBail(bien.id)}]); }
     // décence
     if(cl && classeInterdite(cl, t, bien)==='err') alerte(L,1,bien,bail,'Logement non décent ('+cl+') : '+nomBien(bien),'Ce logement ne peut plus faire l\'objet d\'un nouveau bail ni d\'un renouvellement. Le bail en cours continue, mais le locataire peut exiger des travaux.', [{l:'Voir le bien', fn:()=>go('bien',{id:bien.id, tab:'infos'})}]);
     else if(cl==='F') alerte(L,3,bien,bail,'DPE F : interdiction au 1er janvier 2028',nomBien(bien)+' — prévoyez les travaux (aides MaPrimeRénov\'). Loyer gelé en attendant.', []);
@@ -522,6 +524,14 @@ function computeAlerts(){
       alerte(L,2,bien,bail,'Bail à finaliser : '+nom, pre.length?'Le bail est préparé ; réglez les points ci-dessus, puis indiquez « Le bail est signé ».':'Le bail est préparé mais pas encore marqué comme signé.', [{l:'Ouvrir', fn:()=>go('bien',{id:bien.id})}]);
     }
     if(['actif','preavis'].includes(bail.statut)){
+      // B2 : état des lieux d'entrée absent
+      if(edlEntreeManquant(bail)) alerte(L,1,bien,bail,'État des lieux d\'entrée manquant : '+nom, `Le locataire est entré le ${fdate(bail.dateDebut)} et aucun état des lieux d'entrée n'est enregistré. Sans lui, le locataire est présumé avoir reçu le logement en bon état, mais vous ne pourrez rien prouver à la sortie : aucune retenue sur le dépôt de garantie ne sera défendable (article 1731 du code civil). Faites-le tout de suite, ensemble et avec photos. Le locataire peut demander à le compléter dans les 10 jours (le premier mois de chauffe pour le chauffage).`, [{l:'Faire l\'état des lieux', fn:()=>openEDL(bail.id,'entree')}, {l:'Il est fait sur papier', fn:()=>{ bail.edlHors=t; upsert('baux', bail); toast('Noté. Scannez-le dans le coffre-fort du logement (catégorie « États des lieux signés »).', 6000); go('bien',{id:bien.id, tab:'docs'}); }}]);
+      // B3 : contrat de bail absent du dossier
+      if(contratManquant(bail)) alerte(L,2,bien,bail,'Contrat de bail absent du dossier : '+nom, 'Le bail est noté comme signé, mais le contrat n\'a pas été établi dans l\'appli et aucun scan n\'est rangé dans le coffre-fort. En cas de litige, le juge demandera l\'exemplaire signé.', [{l:'Établir le contrat', fn:()=>openDoc('contrat_bail', bail.id)}, {l:'Bail papier : ajouter le scan', fn:()=>{ bail.contratHors=t; upsert('baux', bail); go('bien',{id:bien.id, tab:'docs'}); }}]);
+      // B1 : dépôt de garantie
+      const pDep=paiementAvecDepot(bail);
+      if(pDep) alerte(L,1,bien,bail,'Ce paiement contient-il le dépôt de garantie ? '+nom, `Paiement de ${eur(pDep.montant)} reçu le ${fdate(pDep.date)}, au début du bail. S'il comprend le dépôt de garantie (${eur(bail.depot)}), l'appli le compte pour l'instant comme du loyer : des mois non payés paraissent réglés, et une quittance pourrait être établie à tort. Le dépôt n'est pas un loyer : il se rend à la sortie.`, [{l:'Oui, mettre le dépôt à part', fn:()=>{ noterDepot(bail, {montant:bail.depot, date:pDep.date, mode:pDep.mode, paiementId:pDep.id}); toast('Dépôt de garantie noté à part ; le paiement est corrigé.', 5000); refresh(); }}, {l:'Non', fn:()=>{ bail.depotQuestion=t; upsert('baux', bail); refresh(); }}]);
+      else if(num(bail.depot)>0 && !depotRecu(bail) && !bail.depotQuestion && !bailSuiviSansEntree(bail) && bail.dateDebut && bail.dateDebut<=t) alerte(L,2,bien,bail,'Dépôt de garantie reçu ? '+nom, `Le bail prévoit un dépôt de garantie de ${eur(bail.depot)}. Notez-le à part quand vous le recevez : il n'est pas un loyer, ne donne pas lieu à quittance et se rend à la sortie.`, [{l:'Noter le dépôt', fn:()=>openDepot(bail.id)}, {l:'Pas de dépôt versé', fn:()=>{ bail.depotQuestion=t; upsert('baux', bail); refresh(); }}]);
       // impayés
       const imp=moisImpayes(bail); const c=compteLocatif(bail); const dette=c.soldeLocataire;
       // tiers payant : aide de la CAF/MSA non reçue depuis plus de 2 mois → à réclamer à la CAF, pas au locataire
@@ -679,7 +689,8 @@ function simulationRegimes(bil){
   const vide = bil.biens.filter(b=>!b.meuble), meub=bil.biens.filter(b=>b.meuble);
   const d=bil.annee+'-12-31';
   const lv=r2(vide.reduce((s,b)=>s+b.loyers,0)), dv=r2(vide.reduce((s,b)=>s+b.deductible,0));
-  const lm=r2(meub.reduce((s,b)=>s+b.loyers,0)), dm=r2(meub.reduce((s,b)=>s+b.deductible,0));
+  /* meublé (BIC) : les recettes s'entendent charges comprises (provisions, forfaits, régularisations), et au réel toutes les charges payées se déduisent */
+  const lm=r2(meub.reduce((s,b)=>s+b.loyers+b.charges,0)), dm=r2(meub.reduce((s,b)=>s+b.depenses-(b.parLigne['amortissable']||0),0));
   const forfait = vide.length*R('fraisGestionForfait', d);
   return {
     vide: vide.length ? { loyers:lv, micro: lv<=R('microFoncierPlafond',d) ? r2(lv*(1-R('microFoncierAbattement',d)/100)) : null,
@@ -868,3 +879,39 @@ function surendettementTxt(bail){ const s=surendettement(bail); if(!s) return ''
 function infoSurendettement(x){ const t=surendettementTxt(x.bail); return t?[{n:'infoSurendettement', t:'info', cls:'warn', l:'<b>Surendettement.</b> '+t}]:[]; }
 /* A1 — Caution en colocation : l'acte doit identifier le colocataire garanti (article 8-1 VI) */
 function cautionsColocARefaire(bail){ if(!bail || (bail.locataires||[]).length<2) return []; return STATE.docs.filter(d=>d.bailId===bail.id && d.type==='acte_caution' && !(d.data && d.data.pourLoc!==undefined && d.data.pourLoc!=='')); }
+
+/* =====================================================================================
+   AUDIT « PROPRIÉTAIRE DÉBUTANT » N° 2 DU 6 DÉCEMBRE 2026
+   ===================================================================================== */
+/* B1 — Dépôt de garantie : noté à part, jamais compté comme loyer */
+function depotRecu(bail){ return bail && bail.depotRecu && num(bail.depotRecu.montant)>0 ? bail.depotRecu : null; }
+/* v : {montant, date, mode, paiementId} ; paiementId = paiement d'où l'on retire le dépôt (virement « dépôt + loyer ») */
+function noterDepot(bail, v){
+  const m=r2(num(v.montant)); if(!(m>0)) return false;
+  if(v.paiementId){ const p=byId('paiements', v.paiementId); if(!p) return false; const reste=r2(num(p.montant)-m); if(reste<-0.005) return false;
+    if(reste<0.005){ softDelete('paiements', p.id, 'Paiement '+eur(p.montant)+' (dépôt de garantie mis à part)'); }
+    else { if(typeof journaliserModifPaiement==='function') journaliserModifPaiement(p, {date:p.date, montant:reste, mode:p.mode, origine:p.origine, impute:p.impute||'', payePar:p.payePar||''}); p.montant=reste; p.note=((p.note||'')+' (dépôt de garantie de '+eur(m)+' mis à part)').trim(); upsert('paiements', p); } }
+  bail.depotRecu={montant:m, date:v.date||todayISO(), mode:v.mode||'', depuisPaiement:!!v.paiementId}; delete bail.depotQuestion;
+  bail.updatedAt=new Date().toISOString(); upsert('baux', bail); return true;
+}
+/* Paiement de l'entrée qui contient (ou n'est que) le dépôt : il a été compté comme du loyer */
+function paiementAvecDepot(bail){
+  const dep=num(bail.depot); if(!(dep>0) || depotRecu(bail) || bail.depotQuestion || !bail.dateDebut) return null;
+  /* le premier mois, les sommes reçues dépassent ce qui était dû d'au moins le dépôt : il a été saisi comme du loyer */
+  const lim=addDays(bail.dateDebut,31);
+  const pays=paiementsBail(bail.id).filter(p=>p.origine!=='caf' && p.date<=lim); if(!pays.length) return null;
+  const der=pays.map(p=>p.date).sort().pop();
+  const recu=pays.reduce((s,p)=>s+num(p.montant),0);
+  const ech=echeancesBail(bail, lim).filter(l=>l.montant>0);
+  const du=ech.filter((l,i)=>i===0 || (l.due||l.debut||'')<=der).reduce((s,l)=>s+num(l.montant),0);
+  if(recu-du < dep-1) return null;
+  const c=pays.filter(p=>num(p.montant)>=dep-0.01); return c.find(p=>Math.abs(num(p.montant)-dep)<0.01) || c.sort((a,b)=>num(b.montant)-num(a.montant))[0] || null;
+}
+/* B2 — état des lieux d'entrée ; B3 — contrat de bail : présents dans l'appli ou scannés dans le coffre-fort */
+function aPiece(bail, cats){ return (STATE.pieces||[]).some(p=>cats.includes(p.categorie) && (p.bailId===bail.id || (!p.bailId && p.bienId===bail.bienId))); }
+function bailSuiviSansEntree(bail){ return !!(bail.suiviDepuis || bail.reprisV1 || bail.express); }
+function edlEntreeManquant(bail){ return !!bail && ['actif','preavis'].includes(bail.statut) && !bailSuiviSansEntree(bail) && !bail.edlHors && !!bail.dateDebut && bail.dateDebut<=todayISO()
+  && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='etat_lieux_entree') && !aPiece(bail, ['edl']); }
+function contratManquant(bail){ return !!bail && !bailSuiviSansEntree(bail) && !bail.contratHors && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='contrat_bail') && !aPiece(bail, ['bail']); }
+/* B11 — étapes sans lesquelles le parcours reste affiché */
+const ETAPES_ESSENTIELLES=['caution','edl','signature','assurance','argent'];
