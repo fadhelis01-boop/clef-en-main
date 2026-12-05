@@ -174,7 +174,7 @@ function genBail(x){
   <h3>A. Loyer</h3>
   <p>Montant du loyer mensuel : <b>${eur(loyer)}</b> hors charges${num(bail.complementLoyer)>0?`, dont un complément de loyer de ${eur(bail.complementLoyer)} justifié par : ${esc(bail.complementMotif)}`:''}.</p>
   ${bien.zoneTendue?`<p>Le logement est situé dans une zone d'urbanisation continue de plus de 50 000 habitants où s'applique le décret fixant annuellement le montant maximum d'évolution des loyers à la relocation.</p>`:''}
-  ${enc.actif?`<p>Le loyer est soumis à l'encadrement : loyer de référence ${eur(enc.loyerRef)}/m², loyer de référence majoré ${eur(enc.loyerRefMaj)}/m² (soit ${eur(r2(num(enc.loyerRefMaj)*num(bien.surface)))} pour ${esc(bien.surface)} m²).</p>`:''}
+  ${enc.actif?`<p>Le loyer est soumis à l'encadrement : ${num(enc.loyerRef)&&num(enc.loyerRefMaj)?`loyer de référence ${eur(enc.loyerRef)}/m², loyer de référence majoré ${eur(enc.loyerRefMaj)}/m² (soit ${eur(r2(num(enc.loyerRefMaj)*num(bien.surface)))} pour ${esc(bien.surface)} m²)`:'loyer de référence ________ €/m², loyer de référence majoré ________ €/m² (à compléter avant signature)'}.</p>`:''}
   ${num(bail.dernierLoyer)?`<p>Informations relatives au loyer du dernier locataire : montant du dernier loyer acquitté ${eur(bail.dernierLoyer)}${bail.dernierLoyerDate?', versé le '+fdate(bail.dernierLoyerDate):''}${bail.derniereRevisionPrec?', date de la dernière révision : '+fdate(bail.derniereRevisionPrec):''}.</p>`:''}
   ${bail.type!=='mobilite' && bail.revision!==false?`<p>Révision du loyer : le loyer sera révisé chaque année à la date anniversaire du contrat${bail.dateRevisionBase&&bail.dateRevisionBase!==bail.dateDebut?' (le '+fdate(bail.dateRevisionBase).replace(/ \d{4}$/,'')+')':''}, en fonction de la variation de l'indice de référence des loyers (IRL) publié par l'INSEE${irlZoneCp(bien.cp)!=='metropole'?' — '+IRL_NOM[irlZoneCp(bien.cp)]+', applicable à ce logement':''}. Trimestre de référence : <b>${trimestreLabel((bail.irl||{}).trimestre)}</b>${(bail.irl||{}).valeur?' (valeur '+String(bail.irl.valeur).replace('.',',')+')':''}. ${['F','G'].includes(dpeClasse(bien))?'Le logement étant classé '+dpeClasse(bien)+', le loyer ne peut faire l\'objet d\'aucune révision tant que cette classe n\'est pas améliorée.':''}</p>`:'<p>Le loyer n\'est pas révisable en cours de bail.</p>'}
   <h3>B. Charges récupérables</h3>
@@ -388,6 +388,8 @@ const MENTIONS = {
   bi_dpe:{l:'Classe énergie et date du DPE', obl:1, fix:'bien', ok:x=>!!(dpeClasse(x.bien)&&(x.bien.diagnostics||{}).dpe)},
   bi_energie:{l:'Dépenses annuelles d\'énergie estimées (DPE) et année de référence', obl:1, fix:'bien', ok:x=>!!(((x.bien.dpe||{}).coutMin||(x.bien.dpe||{}).coutMax)&&(x.bien.dpe||{}).anneeRef)},
   bi_erp:{l:'État des risques (ERP) de moins de 6 mois à la signature', obl:1, fix:'bien', ok:x=>{ const e=(x.bien.diagnostics||{}).erp; const s=x.bail.dateSignature||x.bail.dateDebut||todayISO(); return !!e && addMonths(e,6)>=s; }},
+  bi_zone:{l:'Zone tendue ou non (préavis du locataire, loyer de relocation)', obl:1, fix:'bien', ok:x=>x.bail.type==='mobilite' || x.bien.zoneTendue===true || x.bien.zoneTendue===false},
+  ga_adresse:{l:'Nom et adresse complète de chaque caution', obl:1, fix:'bail', ok:x=>(x.garants||[]).filter(g=>g.type==='personne').every(g=>g.nom&&g.adresse)},
   bi_enc:{l:'Loyers de référence de l\'encadrement (€/m²)', obl:1, fix:'bien', ok:x=>!(x.bien.encadrement||{}).actif || !!(num((x.bien.encadrement||{}).loyerRef)&&num((x.bien.encadrement||{}).loyerRefMaj))},
   lo_nom:{l:'Nom et prénom de chaque locataire', obl:1, fix:'bail', ok:x=>x.locs.length>0 && x.locs.every(l=>l.nom&&l.prenom)},
   lo_civ:{l:'Civilité de chaque locataire (adresse postale, actes)', fix:'bail', ok:x=>x.locs.every(l=>l.civilite)},
@@ -402,8 +404,8 @@ const MENTIONS = {
 };
 const MENTIONS_BASE=['bl_nom','bl_adresse','bl_rep','bl_contact','bi_adresse','bi_porte','lo_nom','lo_civ'];
 const MENTIONS_DOC={
-  contrat_bail:['bi_surface','bi_dpe','bi_energie','bi_erp','bi_enc','ba_debut','ba_loyer','ba_paiement','ba_irl','ba_signature'],
-  acte_caution:['ga_caution','ba_debut','ba_loyer','ba_irl'], info_caution:['ga_caution'],
+  contrat_bail:['bi_surface','bi_dpe','bi_energie','bi_erp','bi_zone','bi_enc','ga_adresse','ba_debut','ba_loyer','ba_paiement','ba_irl','ba_signature'],
+  acte_caution:['ga_caution','ga_adresse','ba_debut','ba_loyer','ba_irl'], info_caution:['ga_caution'],
   remise_annexes:['bi_dpe','bi_erp'], lettre_bienvenue:['ba_loyer','ba_paiement','ba_iban'],
   avis_echeance:['ba_loyer','ba_paiement','ba_iban'], quittance:['ba_loyer'], revision_irl:['ba_debut','ba_loyer','ba_irl'],
   signalement_caf:['ba_allocataire'], echeancier:['ba_loyer'], conge_bailleur:['ba_debut'], relance:['ba_loyer'], mise_en_demeure:['ba_loyer','ba_debut'],

@@ -285,6 +285,26 @@ function controlesBail(bail, bien){
   if(num(bien.anneeConstruction) && num(bien.anneeConstruction)<1949 && !dg.crep) add('warn','Immeuble d\'avant 1949 : constat plomb (CREP) obligatoire.');
   return out;
 }
+/* Ce qui doit être réglé AVANT de signer un nouveau bail (audit débutant du 5 décembre 2026).
+   fix : 'bien' (fiche du logement), 'bail' (modifier le bail), 'caution' (acte à préparer). */
+function prerequisSignature(bail, bien){
+  const out=[]; if(!bail || !bien) return out;
+  const dg=bien.diagnostics||{}, sig=bail.dateSignature||todayISO(), enc=bien.encadrement||{};
+  if(!dpeClasse(bien) || !dg.dpe) out.push({k:'dpe', c:'DPE à saisir', fix:'bien', t:'DPE : classe énergie et date du diagnostic. Il est annexé au bail et conditionne le droit de louer.'});
+  if(!dg.erp) out.push({k:'erp', c:'État des risques (ERP)', fix:'bien', t:'État des risques (ERP) : obligatoire, annexé au bail, daté de moins de 6 mois.'});
+  else if(diffDays(dg.erp, sig)>183) out.push({k:'erp', c:'État des risques (ERP) à refaire', fix:'bien', t:'État des risques (ERP) de plus de 6 mois à la date de signature : à refaire.'});
+  if(bail.type!=='mobilite' && bien.zoneTendue!==true && bien.zoneTendue!==false) out.push({k:'zone', c:'Zone tendue à vérifier', fix:'bien', t:'Zone tendue non renseignée : le préavis du locataire et le loyer de relocation en dépendent.'});
+  if(enc.actif && !(num(enc.loyerRef)&&num(enc.loyerRefMaj))) out.push({k:'enc', c:'Plafonds de l\'encadrement', fix:'bien', t:'Encadrement des loyers : loyer de référence et loyer de référence majoré à indiquer (ils figurent dans le bail).'});
+  const cautions=(bail.garants||[]).filter(g=>g.type==='personne');
+  if(cautions.some(g=>!(g.nom&&g.adresse))) out.push({k:'caution_adr', c:'Adresse de la caution', fix:'bail', t:'Caution : nom et adresse complète à indiquer.'});
+  if(cautions.length && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='acte_caution')) out.push({k:'caution', c:'Acte de cautionnement', fix:'caution', t:'Acte de cautionnement à préparer et à faire signer : sans lui, la caution n\'est pas engagée.'});
+  return out;
+}
+function ouvrirPrerequis(fix, bail){
+  if(fix==='bien') return openBienForm(bail.bienId);
+  if(fix==='caution') return openDoc('acte_caution', bail.id);
+  return editBail(bail.id);
+}
 
 /* =====================================================================================
    CYCLE DE VIE AUTOMATIQUE — appelé au démarrage et chaque jour
@@ -383,7 +403,12 @@ function computeAlerts(){
     }
     if(!bail) return;
     const nom=nomsLocataires(bail);
-    if(bail.statut==='brouillon') alerte(L,2,bien,bail,'Bail à finaliser : '+nom,'Le bail est préparé mais pas encore marqué comme signé.', [{l:'Ouvrir', fn:()=>go('bien',{id:bien.id})}]);
+    if(bail.statut==='brouillon'){
+      /* ce qui manque avant la signature : une ligne par point, avec le bon bouton (urgent si la date d'entrée approche) */
+      const pre=prerequisSignature(bail, bien); const proche=bail.dateDebut && diffDays(t, bail.dateDebut)<=30;
+      pre.forEach(p=>alerte(L, proche?1:2, bien, bail, 'Avant la signature ('+nomBien(bien)+') : '+p.c, p.t, [{l:p.fix==='caution'?'Préparer l\'acte':'Compléter', fn:()=>ouvrirPrerequis(p.fix, bail)}]));
+      alerte(L,2,bien,bail,'Bail à finaliser : '+nom, pre.length?'Le bail est préparé ; réglez les points ci-dessus, puis indiquez « Le bail est signé ».':'Le bail est préparé mais pas encore marqué comme signé.', [{l:'Ouvrir', fn:()=>go('bien',{id:bien.id})}]);
+    }
     if(['actif','preavis'].includes(bail.statut)){
       // impayés
       const imp=moisImpayes(bail); const c=compteLocatif(bail);

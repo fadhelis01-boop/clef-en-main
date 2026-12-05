@@ -211,15 +211,20 @@ async function marquerSigne(bailId){
   const b=byId('baux',bailId); const bien=byId('biens',b.bienId)||{};
   const decenceFaite=!!(bien.parcours||{}).decence;
   const errs=controlesBail(b, bien).filter(c=>c.lv==='err');
+  const pre=prerequisSignature(b, bien);
   const champs=[{n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature||todayISO()}];
+  if(pre.length) champs.push({n:'force', t:'check', v:false, l:'Je signe quand même, en sachant que ces éléments manquent au dossier', h:'Le locataire pourrait contester le bail ou demander des dommages et intérêts. Mieux vaut compléter d\'abord.'});
   if(!decenceFaite) champs.push({n:'decence', t:'check', v:false, l:'Je certifie que le logement est décent : surface d\'au moins 9 m², pas de risque pour la sécurité ou la santé, chauffage, eau chaude, sanitaires, aération, électricité et gaz sans danger, détecteur de fumée (décret n° 2002-120).', h:'Obligatoire avant de louer : un logement non décent ouvre droit à des travaux imposés et à une baisse du loyer.'});
   champs.push({n:'info', t:'info', l:'Dès maintenant : faites l\'état des lieux d\'entrée, remettez les annexes contre récépissé et demandez l\'attestation d\'assurance.'});
   const alerte = errs.length ? `<div class="infobox warn"><b>Ce bail comporte ${plural(errs.length,'point non conforme','points non conformes')}.</b> Les clauses contraires à la loi sont sans effet, et un loyer ou un dépôt trop élevés devront être rendus. Corrigez-le par avenant si besoin :<ul>${errs.map(e=>'<li>'+esc(e.t)+'</li>').join('')}</ul></div>` : '';
-  openModal({title:'Le bail est signé', body:alerte+formHtml(champs),
+  const avant = pre.length ? `<div class="infobox warn"><b>Avant de signer, il manque ${pre.length===1?'un élément':pre.length+' éléments'} :</b><ul>${pre.map(p=>`<li>${esc(p.t)} <button type="button" class="linkbtn" data-prefix="${p.fix}">compléter</button></li>`).join('')}</ul></div>` : '';
+  const md=openModal({title:'Le bail est signé', body:avant+alerte+formHtml(champs),
     actions:[{label:'Annuler'},{label:'Confirmer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
       if(!decenceFaite && !v.decence){ toast('Cochez d\'abord la case : le logement doit être décent pour être loué.'); return false; }
+      if(pre.length && !v.force){ toast('Complétez d\'abord les éléments manquants, ou cochez « Je signe quand même ».', 5000); return false; }
       if(!decenceFaite){ bien.parcours=Object.assign(bien.parcours||{}, {decence:true}); upsert('biens', bien); }
       b.dateSignature=v.dateSignature; b.statut='actif'; upsert('baux',b); toast('Bail en cours : les loyers sont suivis.'); refresh(); }}]});
+  md.el.querySelectorAll('[data-prefix]').forEach(x=>x.onclick=()=>{ md.close(); ouvrirPrerequis(x.dataset.prefix, b); });
 }
 async function supprimerBail(bailId){
   const b=byId('baux',bailId);
@@ -438,8 +443,8 @@ function scrBilan(m){
     <div class="grid2">
       ${sim.vide?`<div class="card"><h3>Location vide — revenus fonciers</h3>
         <p><b>Micro-foncier</b> (si loyers ≤ ${eur0(sim.vide.plafond)}) : abattement de ${sim.vide.abattement} %. ${sim.vide.micro!==null?`Revenu imposable : <b>${eur(sim.vide.micro)}</b>. Case 4BE de la déclaration 2042 : <b>${eur0(sim.vide.loyers)}</b>.`:'<span class="neg">Plafond dépassé : régime réel obligatoire.</span>'}</p>
-        <p><b>Régime réel</b> (déclaration 2044) : loyers ${eur(sim.vide.loyers)} − charges déductibles ${eur(sim.vide.loyers-sim.vide.reel-sim.vide.forfait)} − frais de gestion forfaitaires ${eur(sim.vide.forfait)} = <b>${eur(sim.vide.reel)}</b>${sim.vide.reel<0?' (déficit foncier imputable sur le revenu global jusqu\'à '+eur0(R('deficitFoncierPlafond',an+'-12-31'))+', hors intérêts)':''}.</p>
-        <p class="hint">${sim.vide.micro!==null&&sim.vide.reel<sim.vide.micro?'💡 Le réel semble plus avantageux cette année ; l\'option est irrévocable 3 ans.':'Le micro-foncier semble suffisant cette année.'} Les intérêts d'emprunt doivent être saisis dans les dépenses. Prélèvements sociaux : ${R('prelevementsSociaux',an+'-12-31')} %.</p>
+        <p><b>Régime réel</b> (déclaration 2044) : loyers ${eur(sim.vide.loyers)} − charges déductibles ${eur(sim.vide.loyers-sim.vide.reel-sim.vide.forfait)} − frais de gestion forfaitaires ${eur(sim.vide.forfait)} = <b>${eur(sim.vide.reel)}</b>${sim.vide.reel<0?' (déficit foncier imputable sur le revenu global jusqu\'à '+eur0(R('deficitFoncierPlafond',an+'-12-31'))+', hors intérêts ; 21 400 € pour des travaux de rénovation énergétique faisant passer le logement des classes E, F ou G aux classes A à D, dépenses payées de 2023 à 2027)':''}.</p>
+        <p class="hint">${!(sim.vide.loyers>0) || !(bil.tot.deductible>0) ? 'Saisissez vos loyers encaissés et vos dépenses de l\'année pour comparer les deux régimes : sans eux, la comparaison n\'a pas de sens.' : sim.vide.micro!==null&&sim.vide.reel<sim.vide.micro?'💡 Le réel semble plus avantageux cette année. Attention : l\'option est irrévocable 3 ans ; faites confirmer ce choix (centre des impôts, ADIL ou comptable).':'Le micro-foncier semble suffisant cette année.'} Les intérêts d'emprunt doivent être saisis dans les dépenses. Prélèvements sociaux : ${R('prelevementsSociaux',an+'-12-31')} %.</p>
         <details><summary>Où reporter les montants sur la 2044 ?</summary><ul class="small">${Object.entries(bil.biens.filter(b=>!b.meuble).reduce((o,b)=>{ for(const k in b.parLigne) o[k]=(o[k]||0)+b.parLigne[k]; return o; },{})).map(([k,v])=>`<li>Ligne ${esc(k)} : ${eur(v)}</li>`).join('')||'<li>Aucune dépense saisie.</li>'}<li>Ligne 211 (loyers bruts) : ${eur(sim.vide.loyers)}</li><li>Ligne 222 (frais de gestion forfaitaires) : ${eur(sim.vide.forfait)}</li></ul></details></div>`:''}
       ${sim.meuble?`<div class="card"><h3>Location meublée — BIC (LMNP)</h3>
         <p><b>Micro-BIC</b> (recettes ≤ ${eur0(sim.meuble.plafond)}) : abattement de ${sim.meuble.abattement} %. ${sim.meuble.micro!==null?`Revenu imposable : <b>${eur(sim.meuble.micro)}</b> — recettes à déclarer sur la 2042-C-PRO (case 5ND) : <b>${eur0(sim.meuble.loyers)}</b>.`:'<span class="neg">Plafond dépassé : régime réel.</span>'}</p>

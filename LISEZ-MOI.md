@@ -87,6 +87,19 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.7.0 (audit « propriétaire débutant » du 5 décembre 2026)
+
+Le détail des constats est dans `AUDIT-2026-12-05-debutant.md`.
+
+- **Zone tendue** : déduite du code postal quand la ville encadre les loyers (l'encadrement n'existe qu'en zone tendue), et demandée dans l'assistant si elle reste inconnue. Le préavis d'un mois et le loyer du précédent locataire sont alors appliqués dans le bail.
+- **Encadrement des loyers** : le loyer de référence et le loyer de référence majoré se saisissent directement à l'étape « Loyer » de l'assistant, qui bloque tant qu'ils manquent puis compare le loyer au plafond. Le bail n'imprime plus « 0,00 €/m² ».
+- **Contrat de bail** : il passe désormais par le contrôle des mentions obligatoires (DPE, ERP, zone tendue, encadrement, caution…) avant d'être créé.
+- **Avant la signature** : la vérification finale, « Le bail est signé » et l'accueil listent ce qui manque (DPE, état des risques, zone tendue, plafonds, adresse et acte de la caution), avec un bouton « compléter ». Signer quand même demande de cocher une case explicite.
+- **Caution** : prénom, nom et adresse exigés dans l'assistant ; nouvelle étape « Faire signer l'acte de cautionnement » dans le parcours.
+- **Coordonnées du propriétaire** : code postal et ville obligatoires ; aide claire sur le SIRET (société ou meublé seulement).
+- **Parcours** : l'annonce n'est plus cochée toute seule à la création du bail ; elle apparaît comme « étape passée ».
+- **Bilan** : plus de conseil sur le régime réel sans loyers ni dépenses saisis ; plafond de déficit foncier majoré (21 400 €) pour la rénovation énergétique rappelé.
+
 ## Nouveautés 2.6.1 (mentions légales vérifiées avant chaque document)
 
 - **Contrôle des mentions obligatoires** : avant de créer un courrier, l'appli vérifie que le bail renseigné contient tout ce que le document doit mentionner (coordonnées du propriétaire, adresse complète du logement, surface, DPE, ERP de moins de 6 mois, IRL, caution, n° d'allocataire…). Chaque manque a un bouton « compléter » qui ouvre la bonne fiche ; l'encadré se met à jour dès l'enregistrement. Si une mention obligatoire manque encore, l'appli demande confirmation avant de créer le document.

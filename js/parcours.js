@@ -28,9 +28,10 @@ function etapesLocation(bien){
     {k:'pno', t:'Assurer le logement (assurance propriétaire non occupant)', d:'Obligatoire en copropriété, vivement conseillée partout : elle vous couvre quand le locataire n\'est pas responsable ou n\'est pas assuré.', ok:!!(bien.pno||{}).assureur || !!p.pno, act:{l:'Indiquer l\'assureur', fn:()=>openBienForm(bien.id)}, manuel:'C\'est fait'},
     {k:'choix', t:'Choisir : location vide ou meublée', d:'Durée du bail, préavis, dépôt de garantie, fiscalité et obligations (immatriculation, CFE) diffèrent.', ok:!!bail || !!p.choixMeuble, guide:'vide_meuble', choix:true},
     {k:'loyer', t:'Fixer le loyer et les charges', d:'Comparez avec les annonces du quartier, respectez l\'encadrement et la règle de la zone tendue ; estimez les charges récupérables (eau, entretien, ordures ménagères).', ok:!!bail || !!p.loyer, guide:'loyer', manuel:'Loyer fixé'},
-    {k:'annonce', t:'Publier l\'annonce', d:'Mentions obligatoires : loyer et charges, surface, DPE et dépenses d\'énergie, dépôt de garantie, encadrement le cas échéant.', ok:!!bail || !!p.annonce, act:{l:'Rédiger l\'annonce', fn:()=>{ openAnnonce(bien.id); bien.parcours=Object.assign(bien.parcours||{}, {annonce:true}); upsert('biens', bien); }}},
+    {k:'annonce', t:'Publier l\'annonce', d:'Mentions obligatoires : loyer et charges, surface, DPE et dépenses d\'énergie, dépôt de garantie, encadrement le cas échéant.', ok:!!p.annonce, passe:!!bail && !p.annonce, act:{l:'Rédiger l\'annonce', fn:()=>{ openAnnonce(bien.id); bien.parcours=Object.assign(bien.parcours||{}, {annonce:true}); upsert('biens', bien); }}},
     {k:'candidats', t:'Choisir le locataire et sa garantie', d:'Pièces autorisées uniquement, vérification des documents (DossierFacile), garantie Visale gratuite ou caution, ou assurance loyers impayés.', ok:!!bail || !!p.candidats, guide:'candidats', manuel:'Locataire choisi'},
     {k:'bail', t:'Préparer le bail', d:'L\'assistant choisit le bon contrat, vérifie dépôt, loyer et diagnostics, et prépare l\'acte de caution.', ok:!!bail, act:{l:'Préparer le bail', fn:()=>startAssistantBail(bien.id)}},
+    ...(bail && (bail.garants||[]).some(g=>g.type==='personne') ? [{k:'caution', t:'Faire signer l\'acte de cautionnement', d:'La caution recopie de sa main le montant et la durée de son engagement, puis signe (article 2297 du Code civil). Sans cet acte écrit, elle n\'est pas tenue de payer. Un exemplaire pour elle, un pour vous.', ok:docs('acte_caution'), act:{l:'Préparer l\'acte', fn:()=>openDoc('acte_caution', bail.id)}}] : []),
     {k:'edl', t:'Faire l\'état des lieux d\'entrée (avec photos)', d:'Ensemble, sur place, à la remise des clés. C\'est votre seule preuve en cas de dégradation à la sortie.', ok:docs('etat_lieux_entree'), act: bail?{l:'Faire l\'état des lieux', fn:()=>openEDL(bail.id,'entree')}:null},
     {k:'signature', t:'Signer le bail et remettre les annexes', d:'Autant d\'originaux que de parties, chaque page paraphée ; remettez diagnostics, notice d\'information et état des lieux contre récépissé. Gardez un scan du bail signé dans les pièces jointes.', ok:!!bail && bail.statut!=='brouillon', act: bail&&bail.statut==='brouillon'?{l:'Le bail est signé', fn:()=>marquerSigne(bail.id)}:null},
     {k:'assurance', t:'Recevoir l\'attestation d\'assurance du locataire', d:'Obligatoire à la remise des clés, puis chaque année.', ok:!!bail && !!bail.assuranceEcheance, act: bail?{l:'Enregistrer', fn:()=>openAssurance(bail.id)}:null},
@@ -45,18 +46,18 @@ function parcoursVisible(bien){
   const bail=bailCourant(bien.id);
   if(!bail) return true;
   if(bail.statut==='brouillon') return true;
-  return diffDays(bail.dateDebut||todayISO(), todayISO())<120 && etapesLocation(bien).some(e=>!e.ok);
+  return diffDays(bail.dateDebut||todayISO(), todayISO())<120 && etapesLocation(bien).some(e=>!e.ok && !e.passe);
 }
 let PARCOURS_FN={};
 function parcoursHtml(bien){
-  const E=etapesLocation(bien); const n=E.filter(e=>e.ok).length; PARCOURS_FN={};
+  const E=etapesLocation(bien).map(e=>e.passe&&!e.ok?Object.assign(e,{ok:true, passee:true}):e); const n=E.filter(e=>e.ok).length; PARCOURS_FN={};
   const prochaine=E.find(e=>!e.ok);
   const titre = STATE.baux.some(b=>b.bienId===bien.id && ['sortie','termine'].includes(b.statut)) ? 'Relouer ce logement' : 'Ma première location';
   return `<div class="card parcours"><div class="pc-head"><h3>🧭 ${titre} — ${n}/${E.length} étapes</h3><button class="linkbtn" data-pc="masquer">masquer</button></div>
     <div class="kpi"><div class="bar"><span style="width:${Math.round(n/E.length*100)}%"></span></div></div>
     ${prochaine?`<p class="small">Prochaine étape : <b>${esc(prochaine.t)}</b></p>`:'<p class="pos">Toutes les étapes sont faites. Bravo !</p>'}
     <ol class="pc-list">${E.map((e,i)=>{ const id='pc'+i; if(e.act) PARCOURS_FN[id]=e.act.fn;
-      return `<li class="${e.ok?'ok':''} ${e===prochaine?'next':''}"><span class="pc-st" aria-hidden="true">${e.ok?'✓':i+1}</span><div><b>${esc(e.t)}</b><div class="small">${esc(e.d)}</div>
+      return `<li class="${e.ok?'ok':''} ${e.passee?'passee':''} ${e===prochaine?'next':''}"><span class="pc-st" aria-hidden="true">${e.passee?'–':e.ok?'✓':i+1}</span><div><b>${esc(e.t)}</b>${e.passee?' <span class="small muted">(étape passée)</span>':''}<div class="small">${esc(e.d)}</div>
         ${e.ok?'':`<div class="btnrow">${e.act?`<button class="btn btn-sm btn-teal" data-pc="${id}">${esc(e.act.l)}</button>`:''}${e.guide?`<button class="btn btn-sm btn-ghost" onclick="openGuide('${e.guide}')">Comment faire ?</button>`:''}${e.lien?`<a class="btn btn-sm btn-ghost" href="${e.lien}" target="_blank" rel="noopener">Site officiel</a>`:''}${e.choix?`<button class="btn btn-sm btn-ghost" data-pcm="choixMeuble:vide">Ce sera vide</button><button class="btn btn-sm btn-ghost" data-pcm="choixMeuble:meuble">Ce sera meublé</button>`:''}${e.manuel?`<button class="btn btn-sm btn-ghost" data-pcm="${e.k==='diags'?'elecRecent':e.k}:1">${esc(e.manuel)}</button>`:''}</div>`}</div></li>`; }).join('')}</ol></div>`;
 }
 function bindParcours(root, bien){
@@ -67,7 +68,7 @@ function bindParcours(root, bien){
 }
 function accueilParcoursHtml(){
   const bs=biensActifs().filter(parcoursVisible); if(!bs.length) return '';
-  return bs.map(b=>{ const E=etapesLocation(b), n=E.filter(e=>e.ok).length, next=E.find(e=>!e.ok);
+  return bs.map(b=>{ const E=etapesLocation(b).map(e=>e.passe&&!e.ok?Object.assign(e,{ok:true}):e), n=E.filter(e=>e.ok).length, next=E.find(e=>!e.ok);
     return `<div class="card cta"><div><h2>🧭 ${esc(nomBien(b))} : ${n}/${E.length} étapes</h2><p>Prochaine étape : <b>${esc(next?next.t:'—')}</b></p></div><button class="btn btn-amber" onclick="go('bien',{id:'${b.id}'})">Continuer</button></div>`; }).join('');
 }
 

@@ -192,7 +192,9 @@ function openDoc(type, bailId, preset){
   const def=DOCS[type]; let x=ctxBail(bailId); if(!def||!x) return;
   if(def.edl) return openEDL(bailId, def.edl);
   preset=preset||{};
-  if(def.direct) return saveDoc(type, x, {}, true);
+  /* document sans questions (contrat de bail) : créé tout de suite s'il ne manque aucune mention obligatoire,
+     sinon on passe par la fenêtre ci-dessous, qui les liste avec leurs boutons « compléter » */
+  if(def.direct && (x.bail.express || !mentionsManquantes(type, x).some(m=>m.obl))) return saveDoc(type, x, {}, true);
   const fields=(def.f? def.f(x, preset) : []).filter(f=>!f.show || f.show());
   fields.forEach(f=>{ if(preset[f.n]!==undefined && f.t!=='info') f.v=preset[f.n]; });
   const blocked = fields.length===1 && fields[0].t==='info' && fields[0].cls==='warn';

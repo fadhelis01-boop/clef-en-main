@@ -10,10 +10,10 @@ function openBailleurForm(id){
   const m=openModal({title:b?'Propriétaire':'Vos coordonnées de propriétaire', wide:true, body:`<p class="hint">Elles apparaissent en en-tête de tous vos documents.</p>`+formHtml([
     {n:'type', l:'Le logement appartient à', t:'radio', v:b?b.type:'physique', o:[['physique','Moi (personne physique)'],['indivision','Plusieurs personnes (indivision, couple)'],['sci','Une SCI familiale'],['morale','Une autre société']]},
     {n:'civilite', l:'Civilité', t:'select', v:b?b.civilite:'', o:[['',''],['Madame','Madame'],['Monsieur','Monsieur']], col:3}, {n:'prenom', l:'Prénom', t:'text', v:b?b.prenom:'', col:3}, {n:'nom', l:'Nom', t:'text', v:b?b.nom:'', col:3},
-    {n:'raison', l:'Nom de la société / des indivisaires', t:'text', v:b?b.raison:'', h:'Ex. : SCI Les Tilleuls, ou « M. et Mme Martin ».', col:2}, {n:'siret', l:'SIREN / SIRET (société ou loueur meublé)', t:'text', v:b?b.siret:'', col:2},
+    {n:'raison', l:'Nom de la société / des indivisaires', t:'text', v:b?b.raison:'', h:'Ex. : SCI Les Tilleuls, ou « M. et Mme Martin ».', col:2}, {n:'siret', l:'SIRET', t:'text', v:b?b.siret:'', col:2, h:'Société : obligatoire. Particulier : seulement si vous louez meublé (immatriculation obligatoire). Location vide : laissez vide.'},
     {n:'representant', l:'Représentée par (gérant)', t:'text', v:b?b.representant:''},
     {n:'indivisaires', l:'Tous les propriétaires indivis (un par ligne : civilité, prénom, nom)', t:'textarea', v:b?b.indivisaires:'', h:'Chacun signe le bail, sauf mandat écrit donné à l\'un d\'eux. Un bail consenti par un seul indivisaire sans accord des autres peut être contesté.'},
-    {n:'adresse', l:'Adresse', t:'text', v:b?b.adresse:'', req:true}, {n:'cp', l:'Code postal', t:'text', v:b?b.cp:'', col:2}, {n:'ville', l:'Ville', t:'text', v:b?b.ville:'', col:2},
+    {n:'adresse', l:'Adresse', t:'text', v:b?b.adresse:'', req:true}, {n:'cp', l:'Code postal', t:'text', v:b?b.cp:'', col:2, req:true}, {n:'ville', l:'Ville', t:'text', v:b?b.ville:'', col:2, req:true},
     {n:'tel', l:'Téléphone portable', t:'text', v:b?b.tel:'', col:2}, {n:'email', l:'E-mail', t:'text', v:b?b.email:'', col:2},
     {n:'iban', l:'IBAN pour recevoir les loyers (facultatif)', t:'text', v:b?b.iban:'', h:'Proposé par défaut dans les nouveaux baux et avis d\'échéance.'},
     {n:'monogramme', l:'Orner l\'en-tête de mes documents d\'un monogramme à mes initiales', t:'check', v:b?b.monogramme!==false:true, h:'Un sceau discret, dessiné à partir de vos initiales (ou de celles de la société), en haut à gauche de chaque courrier, quittance et acte.'}],'bl'),
@@ -81,7 +81,9 @@ function openBienForm(id, bailleurId){
       if(!b){ go('bien',{id:o.id}); setTimeout(async()=>{ if(await confirmBox('Louer ce logement maintenant ?','L\'assistant va vous poser quelques questions pour préparer le bail (ou reprendre un bail déjà en cours).','Oui, continuer')) startAssistantBail(o.id); }, 300); }
       else refresh(); }}]});
   const cpIn=m.el.querySelector('[name=cp]'), hint=m.el.querySelector('#encHint');
-  const upd=()=>{ const e=encadrementPour(cpIn.value); hint.innerHTML = e ? `Code postal probablement concerné (${esc(e.nom)}) — <a href="${esc(REG.params.encadrementVilles.src)}" target="_blank" rel="noopener">trouver le loyer de référence</a>.` : ''; const sel=m.el.querySelector('[name=enc_actif]'); if(e && !b && sel.value==='non') sel.value='oui'; };
+  const upd=()=>{ const e=encadrementPour(cpIn.value); hint.innerHTML = e ? `Code postal probablement concerné (${esc(e.nom)}) — <a href="${esc(REG.params.encadrementVilles.src)}" target="_blank" rel="noopener">trouver le loyer de référence</a>.` : ''; const sel=m.el.querySelector('[name=enc_actif]'); if(e && !b && sel.value==='non') sel.value='oui';
+    /* l'encadrement n'existe qu'en zone tendue : on propose « Oui » si la question est restée sans réponse */
+    const zt=m.el.querySelector('[name=zoneTendue]'); if(e && zt && zt.value==='') zt.value='oui'; };
   cpIn.addEventListener('input', upd); upd();
 }
 function tabInfos(a, bien){
@@ -160,9 +162,14 @@ const WIZ_STEPS = [
     {n:'g_prenom', l:'Prénom de la caution', t:'text', v:d.garant.prenom, col:2}, {n:'g_nom', l:'Nom', t:'text', v:d.garant.nom, col:2},
     {n:'g_adresse', l:'Adresse de la caution', t:'text', v:d.garant.adresse}, {n:'g_email', l:'E-mail', t:'text', v:d.garant.email, col:2}, {n:'g_tel', l:'Téléphone', t:'text', v:d.garant.tel, col:2},
     {n:'visa', l:'N° de visa Visale', t:'text', v:d.visa},
-    {n:'i', t:'info', l:'Caution : un acte de cautionnement sera préparé (montant maximum et durée obligatoires). Visale : le locataire obtient son visa sur visale.fr, vous signez le contrat de cautionnement en ligne. Une GLI interdit d\'exiger en plus une caution (sauf étudiant ou apprenti).'}]},
-  {k:'loyer', t:'Loyer et charges', fields:d=>{ const b=WIZ.bien; const enc=b.encadrement||{}; const cl=dpeClasse(b);
-    return [{n:'loyerHC', l:'Loyer mensuel hors charges (€)', t:'number', v:d.loyerHC, req:true, col:2},
+    {n:'i', t:'info', l:'Caution : un acte de cautionnement sera préparé (montant maximum et durée obligatoires). Visale : le locataire obtient son visa sur visale.fr, vous signez le contrat de cautionnement en ligne. Une GLI interdit d\'exiger en plus une caution (sauf étudiant ou apprenti).'}],
+    valid:d=>d.garantType==='personne' && !(d.garant.prenom&&d.garant.nom&&d.garant.adresse) ? 'Caution : indiquez son prénom, son nom et son adresse complète. Ils figurent obligatoirement dans l\'acte de cautionnement.' : null},
+  {k:'loyer', t:'Loyer et charges', fields:d=>{ const b=WIZ.bien; const enc=b.encadrement||{}; const cl=dpeClasse(b); const ev=encadrementPour(b.cp);
+    return [
+      ...((b.zoneTendue!==true&&b.zoneTendue!==false)||d.zt?[{t:'section', l:'Votre commune est-elle en « zone tendue » ?'}, {n:'zt', l:'Zone tendue', t:'select', v:d.zt||(ev?'oui':''), o:[['','— à vérifier —'],['oui','Oui'],['non','Non']], col:2, h:(ev?'Votre code postal relève de l\'encadrement des loyers ('+esc(ev.nom)+'), qui n\'existe qu\'en zone tendue. ':'')+'<a href="https://www.service-public.fr/simulateur/calcul/zonesTendues" target="_blank" rel="noopener">Vérifier ma commune (simulateur officiel)</a>. En zone tendue, le préavis du locataire est d\'un mois et le loyer de relocation est plafonné.'}]:[]),
+      ...(enc.actif&&!(num(enc.loyerRef)&&num(enc.loyerRefMaj))?[{t:'section', l:'Encadrement des loyers : plafonds de votre logement'}, {n:'encRef', l:'Loyer de référence (€/m²)', t:'number', v:d.encRef||enc.loyerRef, col:2}, {n:'encRefMaj', l:'Loyer de référence majoré (€/m²)', t:'number', v:d.encRefMaj||enc.loyerRefMaj, col:2, h:'Selon l\'adresse, le nombre de pièces, l\'époque de construction et vide/meublé. <a href="'+esc(REG.params.encadrementVilles.src)+'" target="_blank" rel="noopener">Où trouver ces valeurs</a> : la collectivité publie une carte ou un simulateur des loyers de référence.'},
+        {n:'encSortie', l:'Mon logement n\'est finalement pas concerné par l\'encadrement', t:'check', v:false}]:[]),
+      {n:'loyerHC', l:'Loyer mensuel hors charges (€)', t:'number', v:d.loyerHC, req:true, col:2},
       {n:'chargesType', l:'Les charges sont…', t:'select', v:d.chargesType, o:d.mobilite==='oui'&&d.situation==='mobilite'?[['forfait','Forfaitaires (obligatoire en bail mobilité)']]:[['provision','Une provision, régularisée chaque année selon les dépenses réelles (conseillé)'],['forfait','Un forfait fixe, jamais régularisé'+(d.meuble!=='oui'?' (seulement en colocation pour la location vide)':'')]], col:2},
       {n:'charges', l:'Montant mensuel des charges (€)', t:'number', v:d.charges, col:2, h:'Eau, entretien des parties communes, ordures ménagères (TEOM)… Uniquement les charges « récupérables ».'},
       {n:'depot', l:'Dépôt de garantie (€)', t:'number', v:d.depot, col:2, h:'Maximum : 1 mois de loyer HC (vide), 2 mois (meublé), 0 (mobilité).'},
@@ -170,7 +177,10 @@ const WIZ_STEPS = [
         {n:'justifHausse', l:'Justification d\'une hausse (si loyer supérieur)', t:'text', v:d.justifHausse, ph:'Ex. : travaux d\'amélioration de 9 000 € réalisés en 2026', show:()=>!['F','G'].includes(cl)}]:[]),
       ...(enc.actif?[{t:'section', l:'Encadrement des loyers'}, {n:'i2', t:'info', l:`Plafond : ${esc(String(enc.loyerRefMaj||'?').replace('.',','))} €/m² × ${esc(b.surface)} m² = <b>${eur(num(enc.loyerRefMaj)*num(b.surface))}</b> hors charges (meublé : utilisez le loyer de référence « meublé »).`}, {n:'complementLoyer', l:'Complément de loyer (€) — exceptionnel', t:'number', v:d.complementLoyer, col:2}, {n:'complementMotif', l:'Caractéristiques exceptionnelles qui le justifient', t:'text', v:d.complementMotif, col:2}]:[]),
       {n:'live', t:'info', l:'<div id="wizChecks"></div>'}]; },
-    valid:d=>!(num(d.loyerHC)>0)?'Indiquez le loyer.':null},
+    valid:d=>{ const b=WIZ.bien, enc=b.encadrement||{};
+      if(b.zoneTendue!==true && b.zoneTendue!==false && d.existant!=='existant') return 'Indiquez si la commune est en zone tendue (lien vers le simulateur officiel sous la question) : le préavis et le loyer en dépendent.';
+      if(enc.actif && !(num(enc.loyerRef)&&num(enc.loyerRefMaj))) return 'Encadrement des loyers : saisissez le loyer de référence et le loyer de référence majoré de votre logement (ou cochez qu\'il n\'est pas concerné).';
+      return !(num(d.loyerHC)>0)?'Indiquez le loyer.':null; }},
   {k:'paiement', t:'Paiement du loyer', fields:d=>[
     {n:'jourPaiement', l:'Jour du mois où le loyer est dû', t:'number', v:d.jourPaiement, col:3, h:'Entre 1 et 28.'}, {n:'terme', l:'Payé', t:'select', v:d.terme, o:[['echoir','D\'avance, au début du mois (usuel)'],['echu','À la fin du mois écoulé']], col:3},
     {n:'modePaiement', l:'Mode de paiement', t:'select', v:d.modePaiement, o:[['virement','Virement'],['prélèvement','Prélèvement (avec l\'accord du locataire)'],['chèque','Chèque'],['autre','Autre']], col:3},
@@ -228,6 +238,8 @@ function wizOpen(){
   if(st.k==='loyer'){ const upd=()=>{ wizCollect(); const b=wizBuildBail(); const c=controlesBail(b, WIZ.bien).filter(x=>/loyer|Dépôt|dépôt|Zone|Encadrement|Complément|classé/i.test(x.t)); const box=el.querySelector('#wizChecks'); if(box) box.innerHTML = c.length?`<ul class="checks">${c.map(x=>`<li class="${x.lv}">${esc(x.t)}</li>`).join('')}</ul>`:''; const dep=el.querySelector('[name=depot]'); if(dep){ dep.placeholder='max '+eur(depotMax(b)); if(dep.dataset.touched!=='1' && num(WIZ.d.loyerHC)>0){ dep.value=String(depotMax(b)).replace('.',','); WIZ.d.depot=depotMax(b); } } };
     const depIn=el.querySelector('[name=depot]'); if(depIn){ if(WIZ.d.depot!=='' && WIZ.d.depot!==undefined) depIn.dataset.touched=String(WIZ.d.depot)!==String(depotMax(wizBuildBail()))?'1':''; depIn.addEventListener('input', ()=>depIn.dataset.touched='1'); }
     el.addEventListener('input', upd); el.addEventListener('change', upd); upd();
+    /* zone tendue ou encadrement modifiés : on réaffiche l'étape (loyer précédent, plafond) */
+    el.addEventListener('change', e=>{ if(['zt','encSortie'].includes(e.target.name) || (e.target.name==='encRefMaj' && num(e.target.value) && num((el.querySelector('[name=encRef]')||{}).value))){ wizCollect(); wizOpen(); } });
     }
   if(st.k==='garant'){ const t=()=>{ const v=(el.querySelector('[name=garantType]:checked')||{}).value; ['g_prenom','g_nom','g_adresse','g_email','g_tel'].forEach(n=>{ const f=el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=v==='personne'?'':'none'; }); const vf=el.querySelector('[data-fname=visa]'); if(vf) vf.style.display=v==='visale'?'':'none'; }; el.addEventListener('change', t); t(); }
   if(st.k==='duree'){ const t=()=>{ const v=(el.querySelector('[name=dureeReduite]:checked')||{}).value; ['dureeMois','motifDureeReduite'].forEach(n=>{ const f=el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=v==='oui'?'':'none'; }); }; el.addEventListener('change', t); t(); }
@@ -248,6 +260,13 @@ function wizCollect(){
   const blocks=el.querySelectorAll('.locblock');
   if(blocks.length){ blocks.forEach(b=>{ const i=+b.dataset.loc; Object.assign(WIZ.d.locataires[i], formValues(b)); }); return; }
   const f=el.querySelector('form'); if(!f) return; const v=formValues(f);
+  /* réponses qui concernent le logement : enregistrées sur sa fiche */
+  if('zt' in v || 'encRefMaj' in v){ const b=WIZ.bien; let ch=false;
+    if('zt' in v){ WIZ.d.zt=v.zt; if(v.zt){ b.zoneTendue=v.zt==='oui'; ch=true; } }
+    if(v.encSortie){ b.encadrement=Object.assign({}, b.encadrement, {actif:false}); ch=true; }
+    else if('encRefMaj' in v){ WIZ.d.encRef=v.encRef; WIZ.d.encRefMaj=v.encRefMaj; if(num(v.encRef)&&num(v.encRefMaj)){ b.encadrement=Object.assign({}, b.encadrement, {loyerRef:v.encRef, loyerRefMaj:v.encRefMaj}); ch=true; } }
+    if(ch) upsert('biens', b);
+    ['zt','encRef','encRefMaj','encSortie'].forEach(k=>delete v[k]); }
   for(const k in v){
     if(k.startsWith('g_')) WIZ.d.garant[k.slice(2)]=v[k];
     else if(k!=='i' && k!=='i2' && k!=='live') WIZ.d[k]=v[k];
@@ -255,6 +274,8 @@ function wizCollect(){
 }
 function wizRecapHtml(){
   const b=wizBuildBail(); const ctl=controlesBail(b, WIZ.bien); const errs=ctl.filter(c=>c.lv==='err');
+  const ex=WIZ.d.existant==='existant'; const pre=ex?[]:prerequisSignature(b, WIZ.bien).filter(p=>p.k!=='caution');
+  const acte=!ex && b.garants.some(g=>g.type==='personne');
   const prem=echeancesBail(Object.assign({},b,{statut:'actif'}), b.dateDebut)[0];
   return `<div class="grid2"><div class="card flat"><h3>${TYPES_BAIL[b.type].l}</h3><dl class="dl">
     <dt>Logement</dt><dd>${esc(nomBien(WIZ.bien))}</dd><dt>Locataire(s)</dt><dd>${esc(nomsLocataires(b))}</dd>
@@ -264,7 +285,10 @@ function wizRecapHtml(){
     <dt>Dépôt de garantie</dt><dd>${eur(b.depot)}</dd><dt>Garantie</dt><dd>${b.garants.map(g=>g.type==='visale'?'Visale':nomPersonne(g)).join(', ')||'Aucune'}</dd>
     <dt>Préavis du locataire</dt><dd>${preavisLocataire(Object.assign({}, b, {bienId:WIZ.bien.id}))} mois</dd></dl></div>
     <div class="card flat"><h3>Contrôle de conformité</h3><ul class="checks">${ctl.map(c=>`<li class="${c.lv}">${esc(c.t)}</li>`).join('')}</ul>
-    ${errs.length?`<p class="neg"><b>${plural(errs.length,'point bloquant','points bloquants')}</b> : corrigez-les (bouton Précédent) avant de signer. Vous pouvez enregistrer le bail en brouillon en attendant.</p>`:'<p class="pos"><b>Aucun point bloquant.</b></p>'}</div></div>
+    ${errs.length?`<p class="neg"><b>${plural(errs.length,'point bloquant','points bloquants')}</b> : corrigez-les (bouton Précédent) avant de signer. Vous pouvez enregistrer le bail en brouillon en attendant.</p>`:''}
+    ${pre.length?`<div class="infobox warn"><b>${plural(pre.length,'point à régler','points à régler')} avant la signature</b> (le bail peut être préparé dès maintenant) :<ul>${pre.map(p=>'<li>'+esc(p.t)+'</li>').join('')}</ul></div>`:''}
+    ${!errs.length&&!pre.length?'<p class="pos"><b>Bail conforme : rien ne manque pour la signature.</b></p>':''}
+    ${acte?'<p class="small">Une caution est prévue : après le contrat, préparez l\'acte de cautionnement (étape « Faire signer l\'acte de cautionnement » du parcours). Sans lui, la caution n\'est pas engagée.</p>':''}</div></div>
     ${WIZ.d.existant==='existant'?'<p class="hint">Le bail sera enregistré comme <b>en cours</b>. Le suivi des loyers démarre le '+fdate(b.suiviDepuis||b.dateDebut)+'.</p>':'<p class="hint">Le bail sera créé <b>en préparation</b>. Étapes suivantes : imprimer et signer le bail (avec ses annexes), faire l\'état des lieux d\'entrée, remettre les clés, puis indiquer « Le bail est signé ».</p>'}`;
 }
 function wizFinish(){
