@@ -87,6 +87,19 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.12.0 (audit « commissaire de justice » du 5 décembre 2026)
+
+- **Colocataires : un exemplaire chacun.** Le congé, la mise en demeure et la mise en demeure pour troubles sortent en une lettre par locataire (plus celle du conjoint connu). La réception se note pour chaque destinataire ; le délai court de la dernière.
+- **Pli recommandé non retiré** : case « Pli revenu sans avoir été retiré » dans la fenêtre « Envoyer ». L'appli rappelle qu'il ne vaut pas réception, indique la date limite du congé et propose la lettre à l'étude pour le faire signifier.
+- **Acte signifié par commissaire de justice** : nouveau bouton « Signifié » (date de l'acte, mode de remise, étude, référence). La date de l'acte vaut date de réception.
+- **Suivi de la procédure** (fiche du bail) : commandement, dénonciation à la caution, assignation, audience, notification au préfet. Fin du délai reportée au premier jour ouvrable (week-end, jours fériés) ; alertes au 10e jour pour la caution, à l'échéance, six semaines avant l'audience.
+- **Saisine d'un commissaire de justice à objet choisi** : commandement de payer ou d'assurer, signification d'un congé, constat, logement abandonné (article 14-1), petite créance (5 000 € au plus), exécution d'un jugement. Fiche des parties jointe (identité, naissance et employeur s'ils sont connus, solidarité, anciens colocataires, cautions et leur engagement) ; signature de chaque indivisaire.
+- **Frais de commissaire de justice** : nouvelle nature « frais de procédure ». Ils ne sont plus réclamés au locataire avant le jugement et figurent à part dans le relevé et le dossier pour le tribunal.
+- **Plan d'apurement** : le locataire « reconnaît devoir » (la prescription est interrompue) ; s'il y a eu un commandement, l'accord n'y renonce pas ; il n'est pas un titre exécutoire.
+- **Après le jugement** : signification, délai d'appel, commandement de quitter les lieux, date au plus tôt de l'expulsion (trêve hivernale comprise), concours de la force publique et refus implicite à deux mois, reprise des lieux (le bail passe en sortie). Rappel sur les meubles laissés sur place.
+- **Intérêts** : la date de réception de la mise en demeure figure dans le relevé et le dossier pour le tribunal.
+- Fiche du locataire : date et lieu de naissance, employeur (facultatifs). Guide « Mon locataire ne paie plus » complété (suivi, signification, saisies, indemnisation par l'État).
+
 ## Nouveautés 2.11.0 (audit « juge » du 5 décembre 2026)
 
 - **Délai du commandement selon la date du bail** : six semaines pour un bail signé depuis le 29 juillet 2023, deux mois pour un bail plus ancien (avis de la Cour de cassation du 13 juin 2024). Le contrat, la mise en demeure, la saisine du commissaire de justice et le guide indiquent le bon délai.

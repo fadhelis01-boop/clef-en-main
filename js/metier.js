@@ -184,13 +184,15 @@ function compteLocatif(bail, untilISO){
      ni loyer ni charges (réparations, autres : hors clause résolutoire, article 24), part visée par la clause */
   const lim=addMonths(until, -12*R('prescriptionLoyers'));
   const prescrit=r2(Math.min(soldeLocataire, echues.filter(l=>l.due<lim && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
-  const nonLocatif=r2(Math.min(r2(soldeLocataire-prescrit), echues.filter(l=>l.due>=lim && l.kind==='extra' && l.nature!=='charges' && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
-  const reclamable=r2(Math.max(0, soldeLocataire-prescrit));
+  /* frais d'acte et de procédure : à demander au juge (dépens), jamais réclamés au locataire avant (article L111-8 du CPCE) */
+  const fraisProcedure=r2(Math.min(r2(soldeLocataire-prescrit), echues.filter(l=>l.due>=lim && l.kind==='extra' && l.nature==='procedure' && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
+  const nonLocatif=r2(Math.min(r2(soldeLocataire-prescrit-fraisProcedure), echues.filter(l=>l.due>=lim && l.kind==='extra' && l.nature!=='charges' && l.nature!=='procedure' && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
+  const reclamable=r2(Math.max(0, soldeLocataire-prescrit-fraisProcedure));
   return { lignes, credits, du, paye, solde, avance: r2(credits.reduce((s,c)=>s+c.reste,0)), paiements:pays,
-    cafAttendue: caf.attendue, cafRetardMois: caf.retardMois, soldeLocataire, prescrit, nonLocatif, reclamable, detteClause:r2(Math.max(0, reclamable-nonLocatif)), limitePrescription:lim };
+    cafAttendue: caf.attendue, cafRetardMois: caf.retardMois, soldeLocataire, prescrit, nonLocatif, fraisProcedure, reclamable, detteClause:r2(Math.max(0, reclamable-nonLocatif)), limitePrescription:lim };
 }
 /* Nature d'une somme ajoutée au compte : les anciennes, sans nature, sont classées d'après leur libellé */
-function natureExtra(x){ return x.nature || (/charge|r[ée]gul|provision|ordures|teom|eau|chauffage/i.test(x.libelle||'') ? 'charges' : 'autre'); }
+function natureExtra(x){ if(estFraisProcedure(x)) return 'procedure'; return x.nature || (/charge|r[ée]gul|provision|ordures|teom|eau|chauffage/i.test(x.libelle||'') ? 'charges' : 'autre'); }
 /* Délai laissé par le commandement de payer : six semaines pour les baux conclus depuis le 29 juillet 2023
    (loi n° 2023-668) ; deux mois pour les baux antérieurs (Cass. 3e civ., avis, 13 juin 2024, n° 24-70.002) */
 function delaiCommandement(bail){ const d=(bail&&(bail.dateSignature||bail.dateDebut))||todayISO();
@@ -554,7 +556,16 @@ function computeAlerts(){
       if(sans.length) alerte(L,3,bien,bail,'Quittance à envoyer : '+nom, sans.map(l=>monthLabel(l.key)).join(', ')+' payé — la quittance est due si le locataire la demande (gratuite).', [{l:'Faire la quittance', fn:()=>openDoc('quittance', bail.id, {mois:sans[sans.length-1].key})}]);
       // décision du juge : résiliation (expulsion) ou délais de paiement
       const resil=bailResilie(bail), dj=delaisJudiciaires(bail);
-      if(resil) alerte(L,2,bien,bail,'Bail résilié par jugement : '+nom, `Résilié au ${fdate(resil.resilieLe)} (jugement du ${fdate(resil.date)}). Le locataire est occupant sans droit ni titre : il doit une indemnité d'occupation (${eur(resil.indemnite)} par mois), pas un loyer. Expulsion : uniquement par commissaire de justice, après signification du jugement et commandement de quitter les lieux (délai de deux mois, sauf décision contraire du juge), jamais pendant la trêve hivernale (1er novembre – 31 mars).`, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]);
+      if(resil){ const pe=prochaineEtapeExpulsion(bail); if(pe) alerte(L,pe.niv,bien,bail,'Bail résilié — '+pe.titre+' : '+nom, pe.texte, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]); }
+      // procédure confiée au commissaire de justice : commandement, dénonciation à la caution, échéance, audience
+      const ep=!resil && etatProcedure(bail); const suivi=[{l:'Suivi de la procédure', fn:()=>openProcedure(bail.id)}];
+      if(ep && !ep.commandementLe && ep.demandeLe && diffDays(ep.demandeLe, t)>=21) alerte(L,2,bien,bail,'Commandement de payer : date à noter : '+nom, `Vous avez saisi le commissaire de justice le ${fdate(ep.demandeLe)}. Dès qu'il vous transmet le commandement, notez sa date : l'appli calcule la fin du délai et le délai de dénonciation à la caution.`, suivi);
+      if(ep && ep.commandementLe){
+        if(ep.caution && !ep.p.denonceLe && t>=ep.denonceRappel) alerte(L,1,bien,bail, t<=ep.denonceLimite?'Dénonciation à la caution avant le '+fdate(ep.denonceLimite)+' : '+nom:'Dénonciation à la caution non notée : '+nom, t<=ep.denonceLimite?`Le commandement du ${fdate(ep.commandementLe)} doit être dénoncé à la caution dans les quinze jours ; sinon, elle n'est pas tenue des pénalités ni des intérêts de retard (article 24 de la loi du 6 juillet 1989). Vérifiez auprès de l'étude et notez la date.`:`Le délai de quinze jours a expiré le ${fdate(ep.denonceLimite)}. Sans dénonciation, la caution reste tenue de la dette, mais pas des pénalités ni des intérêts de retard échus depuis le commandement. Notez la date si elle a été faite.`, suivi);
+        if(!ep.expire) alerte(L,3,bien,bail,'Commandement en cours jusqu\'au '+fdate(ep.fin)+' : '+nom, `Commandement du ${fdate(ep.commandementLe)} : le locataire a jusqu'au ${fdate(ep.fin)} inclus (${ep.delaiTxt}, reporté au premier jour ouvrable si besoin) pour régler les loyers et charges visés. Reçu depuis le commandement : ${eur(ep.payeDansDelai)}.`, suivi);
+        else if(!ep.regle && !ep.p.assignationLe) alerte(L,1,bien,bail,'Délai du commandement expiré : '+nom, `Le délai a pris fin le ${fdate(ep.fin)} ; ${eur(ep.detteFin)} de loyers et charges restaient dus. Votre avocat ou le commissaire de justice peut assigner devant le juge des contentieux de la protection. ${bailleurDe(bail).type==='morale'?'Société : la CCAPEX doit avoir été saisie deux mois avant l\'assignation. ':''}L'assignation doit être notifiée au préfet au moins six semaines avant l'audience.`, suivi);
+        if(ep.p.audienceLe && !ep.p.prefetLe && t<=ep.p.audienceLe) alerte(L, t>=addDays(ep.prefetLimite,-14)?1:3, bien, bail, 'Notification au préfet avant le '+fdate(ep.prefetLimite)+' : '+nom, `Audience le ${fdate(ep.p.audienceLe)} : l'assignation doit être notifiée au préfet au moins six semaines avant, soit au plus tard le ${fdate(ep.prefetLimite)}, sinon la demande est irrecevable. Vérifiez auprès de l'étude ou de l'avocat et notez la date.`, suivi);
+      }
       if(dj && !dj.respecte) alerte(L,1,bien,bail,'Délais du juge non respectés : '+nom, `Selon l'échéancier fixé par le juge, il devrait rester ${eur(dj.attendu)} à payer ; il reste ${eur(dj.reel)}. Si le jugement le prévoit, la clause résolutoire reprend effet : faites constater le manquement par votre commissaire de justice ou votre avocat.`, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]);
       // révision IRL
       const rv=revisionInfo(bail); const revDoc=revisionEnAttente(bail.id);
@@ -737,4 +748,72 @@ function partLocataireVetuste(cout, k, ageAns){
   const g=VETUSTE.find(x=>x.k===k); if(!g) return num(cout);
   const util = Math.max(0, num(ageAns)-g.franchise); const taux = Math.max(0, 1 - util/(g.vie-g.franchise));
   return r2(num(cout)*Math.min(1,taux));
+}
+
+/* =====================================================================================
+   PROCÉDURE PAR COMMISSAIRE DE JUSTICE (audit du 5 décembre 2026, H4 et H9)
+   Délais comptés selon les articles 641 et 642 du code de procédure civile : un délai en mois expire
+   le jour du dernier mois qui porte le même quantième, un délai en semaines le jour de la dernière
+   semaine qui porte le même nom ; s'il expire un samedi, un dimanche ou un jour férié, il est prorogé
+   jusqu'au premier jour ouvrable suivant.
+   ===================================================================================== */
+function paquesISO(y){
+  const a=y%19, b=Math.floor(y/100), c=y%100, d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451),
+    mo=Math.floor((h+l-7*m+114)/31), da=((h+l-7*m+114)%31)+1;
+  return y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
+}
+function joursFeries(y){ const p=paquesISO(y); return [y+'-01-01', addDays(p,1), y+'-05-01', y+'-05-08', addDays(p,39), addDays(p,50), y+'-07-14', y+'-08-15', y+'-11-01', y+'-11-11', y+'-12-25']; }
+function jourOuvrable(iso){ const j=new Date(iso+'T12:00:00Z').getUTCDay(); return j!==0 && j!==6 && !joursFeries(+iso.slice(0,4)).includes(iso); }
+function finDelai(depart, o){ o=o||{}; let d=depart; if(o.mois) d=addMonths(d, o.mois); if(o.semaines) d=addDays(d, 7*o.semaines); if(o.jours) d=addDays(d, o.jours);
+  let g=0; while(!jourOuvrable(d) && g++<10) d=addDays(d,1); return d; }
+/* Trêve hivernale (article L412-6 du code des procédures civiles d'exécution) : pas d'expulsion du 1er novembre au 31 mars */
+function enTreve(iso){ const md=iso.slice(5); return md>='11-01' || md<='03-31'; }
+function apresTreve(iso){ if(!enTreve(iso)) return iso; const y=+iso.slice(0,4)+(iso.slice(5)>='11-01'?1:0); let d=y+'-04-01'; let g=0; while(!jourOuvrable(d) && g++<10) d=addDays(d,1); return d; }
+/* Frais d'acte de commissaire de justice, de commandement, de procédure : sans titre exécutoire, ils restent à la charge
+   du bailleur (article L111-8 du code des procédures civiles d'exécution) ; le juge les met d'habitude à la charge du
+   locataire au titre des dépens. Ils ne sont donc pas réclamés au locataire avant le jugement. */
+const RX_FRAIS_PROCEDURE=/commandement|commissaire de justice|huissier|signification|frais d'acte|frais de proc[ée]dure|d[ée]pens|\bacte d'huissier/i;
+function estFraisProcedure(x){ return x && (x.nature==='procedure' || ((!x.nature || x.nature==='autre') && RX_FRAIS_PROCEDURE.test(x.libelle||''))); }
+/* Procédure après la saisine de l'étude : commandement, dénonciation à la caution, échéance, assignation, audience */
+function procedureBail(bail){ const p=bail && bail.procedure; return p && (p.commandementLe || p.demandeLe) ? p : null; }
+function etatProcedure(bail, refISO){
+  const p=procedureBail(bail); if(!p) return null; const t=refISO||todayISO();
+  const caution=(bail.garants||[]).some(g=>g.type==='personne');
+  const r={p, caution, demandeLe:p.demandeLe||'', commandementLe:p.commandementLe||''};
+  if(!p.commandementLe) return r;
+  const dc=delaiCommandement(bail);
+  r.fin=finDelai(p.commandementLe, dc.ancien?{mois:2}:{semaines:6}); r.delaiTxt=dc.txt;
+  r.expire=t>r.fin;
+  r.denonceLimite=addDays(p.commandementLe, 15); r.denonceRappel=addDays(p.commandementLe, 10);
+  r.denonceTardive=!!(p.denonceLe && p.denonceLe>r.denonceLimite);
+  const pays=paiementsBail(bail.id).filter(z=>z.date>=p.commandementLe && z.date<=(r.expire?r.fin:t));
+  r.payeDansDelai=r2(pays.reduce((s,z)=>s+num(z.montant),0));
+  r.detteFin=r.expire ? compteLocatif(bail, r.fin).detteClause : null;
+  r.detteActuelle=compteLocatif(bail, t).detteClause;
+  r.regle=r.expire && r.detteFin<=0.01;
+  if(p.audienceLe){ r.prefetLimite=addDays(p.audienceLe, -42); }
+  return r;
+}
+/* Après un jugement de résiliation : signification, appel, commandement de quitter les lieux, trêve, force publique, reprise */
+function etapesExpulsion(bail, refISO){
+  const j=bailResilie(bail); if(!j) return null; const t=refISO||todayISO(); const e={j};
+  if(j.signifieLe) e.appelFin=finDelai(j.signifieLe, {mois:1});
+  if(j.cqlLe){ e.delaiFin = j.delaiReduit ? j.cqlLe : finDelai(j.cqlLe, {mois:2}); e.auPlusTot=apresTreve(e.delaiFin); }
+  if(j.concoursLe) e.refusImplicite=addMonths(j.concoursLe, 2);
+  e.etape = j.repriseLe ? 'repris' : !j.signifieLe ? 'signifier' : !j.cqlLe ? 'cql' : (t<e.auPlusTot ? 'attente' : !j.concoursLe ? 'concours' : (t<e.refusImplicite ? 'prefet' : 'refus'));
+  return e;
+}
+function prochaineEtapeExpulsion(bail, refISO){
+  const e=etapesExpulsion(bail, refISO); if(!e) return null; const j=e.j;
+  const base='Résilié au '+fdate(j.resilieLe)+' (jugement du '+fdate(j.date)+'). Le locataire doit une indemnité d\'occupation'+(num(j.indemnite)>0?' ('+eur(j.indemnite)+' par mois)':'')+', pas un loyer. ';
+  switch(e.etape){
+    case 'signifier': return {niv:2, titre:'Faire signifier le jugement', texte:base+'Le jugement ne s\'exécute qu\'une fois signifié au locataire par un commissaire de justice (article 503 du code de procédure civile). Notez ensuite la date de signification : l\'appel est possible pendant un mois.'};
+    case 'cql': return {niv:2, titre:'Commandement de quitter les lieux', texte:base+(e.appelFin?'Jugement signifié le '+fdate(j.signifieLe)+' (appel possible jusqu\'au '+fdate(e.appelFin)+'). ':'')+'Le commissaire de justice délivre le commandement de quitter les lieux ; l\'expulsion n\'est possible que deux mois après, sauf si le juge a réduit ou supprimé ce délai, et jamais du 1er novembre au 31 mars.'};
+    case 'attente': return {niv:3, titre:'Expulsion possible à partir du '+fdate(e.auPlusTot), texte:base+'Commandement de quitter les lieux délivré le '+fdate(j.cqlLe)+(e.auPlusTot!==e.delaiFin?' ; le délai finit le '+fdate(e.delaiFin)+', pendant la trêve hivernale':'')+'. Ne reprenez jamais le logement vous-même.'};
+    case 'concours': return {niv:2, titre:'Demander le concours de la force publique', texte:base+'Si le locataire ne part pas, le commissaire de justice demande au préfet le concours de la force publique. Notez la date de la demande : sans réponse dans les deux mois, c\'est un refus, qui ouvre droit à une indemnisation par l\'État.'};
+    case 'prefet': return {niv:3, titre:'Concours de la force publique demandé', texte:base+'Demande faite le '+fdate(j.concoursLe)+'. Sans réponse du préfet au '+fdate(e.refusImplicite)+', la demande sera réputée refusée.'};
+    case 'refus': return {niv:1, titre:'Refus du préfet : demandez l\'indemnisation', texte:base+'Pas de concours de la force publique deux mois après la demande du '+fdate(j.concoursLe)+' : c\'est un refus implicite. Demandez à la préfecture l\'indemnisation de votre préjudice (indemnités d\'occupation perdues), puis, en cas de rejet, saisissez le tribunal administratif.'};
+    default: return null;
+  }
 }

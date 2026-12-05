@@ -85,6 +85,40 @@ function noterReception(doc, date){
   doc.recuLe=date; doc.envois=doc.envois||[]; doc.envois.push({date:new Date().toISOString(), canal:'recu', detail:'reçu par le locataire le '+fdateCourt(date)}); upsert('docs', doc);
   const r=def.recu(x, doc, date)||{}; if(r.msg) toast(r.msg, r.ok?4500:9000); return r;
 }
+/* Réception par destinataire (audit H1) : chaque locataire et le conjoint connu reçoivent leur exemplaire ;
+   le délai court de la dernière réception. Pli avisé et non réclamé (H2) : il ne vaut pas réception. */
+function destinatairesDoc(doc){ const b=byId('baux', doc.bailId); const def=DOCS[doc.type]||{}; return b && def.recu ? destinatairesActe(b) : []; }
+function noterNonReclame(doc, nom){
+  doc.envois=doc.envois||[]; doc.envois.push({date:new Date().toISOString(), canal:'nonreclame', detail:(nom?nom+' : ':'')+'pli avisé et non réclamé'});
+  if(nom){ doc.recus=Object.assign({}, doc.recus||{}); if(!(doc.recus[nom]&&doc.recus[nom].date)) doc.recus[nom]={nonReclame:true}; }
+  upsert('docs', doc); return {ok:false, attente:[nom].filter(Boolean), nonReclame:[nom]};
+}
+function noterReceptions(doc, liste){
+  const noms=destinatairesDoc(doc); liste=liste||[];
+  if(noms.length<=1){ const r=liste.find(z=>z.date); if(r) return noterReception(doc, r.date); if(liste.some(z=>z.nonReclame)) return noterNonReclame(doc, noms[0]||''); return null; }
+  doc.recus=Object.assign({}, doc.recus||{}); doc.envois=doc.envois||[];
+  liste.forEach(z=>{ if(!noms.includes(z.nom)) return;
+    if(z.date){ doc.recus[z.nom]={date:z.date, mode:z.mode||''}; doc.envois.push({date:new Date().toISOString(), canal:'recu', detail:z.nom+' : reçu le '+fdateCourt(z.date)+(z.mode?' ('+z.mode+')':'')}); }
+    else if(z.nonReclame && !(doc.recus[z.nom]&&doc.recus[z.nom].date)){ doc.recus[z.nom]={nonReclame:true}; doc.envois.push({date:new Date().toISOString(), canal:'nonreclame', detail:z.nom+' : pli avisé et non réclamé'}); } });
+  const manque=noms.filter(n=>!(doc.recus[n]&&doc.recus[n].date));
+  if(!manque.length) return noterReception(doc, noms.map(n=>doc.recus[n].date).sort().pop());
+  upsert('docs', doc); return {ok:false, attente:manque, nonReclame:manque.filter(n=>doc.recus[n]&&doc.recus[n].nonReclame)};
+}
+function conseilNonReclame(doc){
+  const x=ctxBail(doc.bailId); if(!x) return ''; const cg=doc.type==='conge_bailleur' && x.bail.congeBailleur; const t=todayISO();
+  return 'Un pli recommandé avisé et non réclamé <b>ne vaut pas réception</b> : le délai ne court pas contre ce destinataire.'
+    +(cg&&cg.limite?' Le congé doit être reçu au plus tard le <b>'+fdate(cg.limite)+'</b>'+(t<=cg.limite?' (reste '+plural(diffDays(t,cg.limite),'jour')+').':' : cette date est passée.'):'')
+    +' Faites signifier l\'acte par un commissaire de justice : la signification vaut même en l\'absence du destinataire (remise à domicile ou à l\'étude, avec avis de passage).';
+}
+/* Acte signifié par un commissaire de justice (H3) : la date de l'acte vaut date de réception */
+const REMISES={personne:'à personne', domicile:'à domicile', etude:'à l\'étude (avis de passage)', pv659:'procès-verbal de recherches (article 659 du code de procédure civile)'};
+function noterSignification(doc, v){
+  const noms=destinatairesDoc(doc); const un=v.qui && v.qui!=='tous';
+  journaliserEnvoi(doc, 'cj', ['acte du '+fdateCourt(v.date), REMISES[v.remise]||'', un?v.qui:'', v.etude||'', v.refActe?'réf. '+v.refActe:''].filter(Boolean).join(', '));
+  const def=DOCS[doc.type]; if(!def || !def.recu) return null;
+  if(noms.length>1) return noterReceptions(doc, (un?[v.qui]:noms).map(n=>({nom:n, date:v.date, mode:'signifié'})));
+  return noterReception(doc, v.date);
+}
 /* une lettre de révision préparée à l'avance est remise à la date du jour avant l'envoi (pas d'effet rétroactif) */
 function actualiserRevision(doc){
   const d=doc.data||{}; if(doc.type!=='revision_irl' || !d.enAttente || d.applique) return;
@@ -123,7 +157,8 @@ async function openEnvoi(docId){
   const mailTpl = habillerMail(x, mailTpl0, {pj:def.l, ref:doc.ref});
   const destMail = doc.data && doc.data.destEmail || (x.locs.concat(doc.data && doc.data.copieSortis && typeof solidairesSortis==='function' ? solidairesSortis(x.bail) : []).map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
-  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Commissaire de justice',recu:'Réception'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
+  const noms=destinatairesDoc(doc); const multi=noms.length>1; const nonRecl=!doc.recuLe && (doc.envois||[]).some(e=>e.canal==='nonreclame');
+  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Signifié par commissaire de justice',recu:'Réception',nonreclame:'Pli non réclamé'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
   const m=openModal({ title: def.ic+' '+def.l, wide:true, body:`
     <p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))} · créé le ${fdate(doc.createdAt)}${doc.ref?' · réf. '+esc(doc.ref):''}</p>
     ${conseil==='lrar'?`<div class="infobox warn">Pour ce document, <b>la lettre recommandée avec accusé de réception</b> (ou la remise en main propre contre signature) est conseillée : elle prouve la date de réception. L'e-mail seul ne suffit pas en cas de litige.</div>`:''}
@@ -134,16 +169,25 @@ async function openEnvoi(docId){
       <button class="sendtile" data-s="mail"><span>📧</span><b>Par e-mail</b><small>${isMobile()?'Avec le PDF en pièce jointe':'Ouvre votre messagerie'}</small></button>
       <button class="sendtile" data-s="poste"><span>📮</span><b>Par courrier</b><small>Simple ou recommandé</small></button>
       <button class="sendtile" data-s="main"><span>✋</span><b>En main propre</b><small>Contre signature</small></button>
+      <button class="sendtile" data-s="cj"><span>⚖️</span><b>Signifié</b><small>Par commissaire de justice</small></button>
     </div>
     ${lettreAncienne(doc)?`<div class="infobox warn" id="dateBox">Cette lettre est datée du ${fdate(doc.createdAt)} et n'a pas encore été envoyée. Une lettre datée bien avant son envoi affaiblit votre dossier (délais annoncés, montants). <button class="btn btn-sm btn-teal" id="reDate">Mettre la lettre à la date du jour</button><br><span class="small">Vérifiez ensuite le montant : il reste celui saisi à la création.</span></div>`:''}
     <div id="sendPanel"></div>
-    ${def.recu&&!x.bail.express?`<div class="card" id="recuBox"><h3>Réception par le locataire</h3>${doc.recuLe?`<p>Reçu le <b>${fdate(doc.recuLe)}</b>.</p>`:`<p class="small">Le délai se compte à partir de la <b>réception</b> : date de signature de l'avis de réception, de la signification par le commissaire de justice ou de la remise en main propre. Le bail ne passe en préavis qu'une fois cette date notée.</p>${formHtml([{n:'recuLe', l:'Reçu par le locataire le', t:'date', v:'', col:2}],'rc')}<div class="btnrow"><button class="btn btn-teal" id="rcSave">Noter la réception</button></div>`}</div>`:''}
+    ${def.recu&&!x.bail.express?`<div class="card" id="recuBox"><h3>Réception ${multi?'par chaque destinataire':'par le locataire'}</h3>${doc.recuLe?`<p>Reçu le <b>${fdate(doc.recuLe)}</b>${multi?' (dernière réception)':''}.</p>`:`<p class="small">${def.recuAide||'Le délai se compte à partir de la <b>réception</b> : date de signature de l\'avis de réception, de la signification par le commissaire de justice ou de la remise en main propre. Le bail ne passe en préavis qu\'une fois cette date notée.'}${multi?' Chaque destinataire a son propre exemplaire : le délai court de la <b>dernière</b> réception.':''}</p>
+      ${nonRecl?`<div class="infobox warn">${conseilNonReclame(doc)}${doc.type==='conge_bailleur'?' <button class="btn btn-sm btn-teal" id="rcCj">Lettre à l\'étude : signifier le congé</button>':''}</div>`:''}
+      ${(multi?noms:['']).map((n,i)=>{ const r=(doc.recus||{})[n]||{}; return r.date?`<p class="small">${esc(n)} : reçu le ${fdate(r.date)}</p>`:formHtml([{n:'recu_'+i, l:multi?'Reçu par '+n+' le':'Reçu par le locataire le', t:'date', v:'', col:2},{n:'nr_'+i, l:'Pli revenu sans avoir été retiré'+(r.nonReclame?' (déjà noté)':''), t:'check', v:false, col:2}],'rc'+i); }).join('')}
+      <div class="btnrow"><button class="btn btn-teal" id="rcSave">Noter</button></div>`}</div>`:''}
     ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}`});
   const panel=m.el.querySelector('#sendPanel');
   const rd=m.el.querySelector('#reDate'); if(rd) rd.onclick=()=>{ try{ x._ref=doc.ref; doc.html=def.gen(x, doc.data||{}); doc.createdAt=todayISO(); upsert('docs', doc); toast('Lettre remise à la date du jour.'); m.close(); refresh(); openEnvoi(doc.id); }catch(e){ console.error(e); toast('Impossible de régénérer cette lettre.'); } };
-  const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox')); if(!v.recuLe){ toast('Indiquez la date de réception.'); return; }
-    if(v.recuLe>todayISO()){ toast('La date de réception ne peut pas être dans le futur.'); return; }
-    noterReception(doc, v.recuLe); m.close(); refresh(); };
+  const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox'));
+    const liste=(multi?noms:['']).map((n,i)=>({nom:multi?n:(noms[0]||''), date:v['recu_'+i]||'', nonReclame:!!v['nr_'+i]})).filter(z=>z.date||z.nonReclame);
+    if(!liste.length){ toast('Indiquez une date de réception, ou cochez « Pli revenu sans avoir été retiré ».'); return; }
+    if(liste.some(z=>z.date>todayISO())){ toast('La date de réception ne peut pas être dans le futur.'); return; }
+    const r=noterReceptions(doc, liste); m.close(); refresh();
+    if(r && r.nonReclame && r.nonReclame.length){ toast('Pli non réclamé noté : il ne vaut pas réception.', 6000); openEnvoi(doc.id); }
+    else if(r && r.attente && r.attente.length) toast('Réception notée. En attente : '+r.attente.join(', ')+'.', 6000); };
+  const rcj=m.el.querySelector('#rcCj'); if(rcj) rcj.onclick=()=>{ m.close(); openDoc('mandat_commissaire', doc.bailId, {objet:'conge', congeDoc:doc.id}); };
   m.el.querySelectorAll('.sendtile').forEach(b=>b.onclick=async()=>{
     const s=b.dataset.s; const html=await renderDocHtml(doc);
     if(s==='view'){ return previewDoc(html, def.l); }
@@ -194,7 +238,18 @@ async function openEnvoi(docId){
       panel.innerHTML = `<h3 class="fsect">Remise en main propre</h3><p>Imprimez <b>deux exemplaires</b> : le destinataire signe et date le vôtre (« reçu le … »). C'est une preuve aussi valable que le recommandé pour un congé ou un état des lieux.</p>
         ${formHtml([{n:'date', l:'Date de remise', t:'date', v:todayISO()}],'mp')}<div class="btnrow"><button class="btn btn-ghost" id="mpPrint">🖨️ Imprimer</button><button class="btn btn-teal" id="mpSave">Noter la remise</button></div>`;
       panel.querySelector('#mpPrint').onclick=()=>printHtml(html);
-      panel.querySelector('#mpSave').onclick=()=>{ const v=formValues(panel); journaliserEnvoi(doc,'main', 'le '+fdateCourt(v.date)); if(def.recu && !doc.recuLe && v.date) noterReception(doc, v.date); else toast('Remise enregistrée.'); m.close(); refresh(); };
+      if(multi) panel.querySelector('[data-fname=date]').insertAdjacentHTML('afterend', formHtml([{n:'qui', l:'Remis à', t:'select', v:noms[0], o:noms.map(n=>[n,n]).concat([['tous','Tous les destinataires (chacun signe son exemplaire)']])}],'mpq'));
+      panel.querySelector('#mpSave').onclick=()=>{ const v=formValues(panel); journaliserEnvoi(doc,'main', 'le '+fdateCourt(v.date)+(multi&&v.qui!=='tous'?', à '+v.qui:''));
+        if(def.recu && !doc.recuLe && v.date){ if(multi) noterReceptions(doc, (v.qui==='tous'?noms:[v.qui]).map(n=>({nom:n, date:v.date, mode:'en main propre'}))); else noterReception(doc, v.date); } else toast('Remise enregistrée.'); m.close(); refresh(); };
+    }
+    if(s==='cj'){
+      panel.innerHTML = `<h3 class="fsect">Acte signifié par un commissaire de justice</h3><p class="small">Notez l'acte dès que l'étude vous le transmet. La date de l'acte vaut date de réception, même si le destinataire était absent (remise à domicile ou à l'étude).</p>
+        ${formHtml([{n:'date', l:'Date de l\'acte', t:'date', v:todayISO(), col:2},{n:'remise', l:'Mode de remise', t:'select', v:'personne', o:Object.entries(REMISES), col:2},
+          ...(multi?[{n:'qui', l:'Destinataire', t:'select', v:'tous', o:[['tous','Tous les destinataires (un acte chacun)']].concat(noms.map(n=>[n,n]))}]:[]),
+          {n:'etude', l:'Étude', t:'text', v:String((x.bail.procedure||{}).etude||'').split('\n')[0], col:2},{n:'refActe', l:'Référence de l\'acte', t:'text', col:2}],'cj')}
+        <div class="btnrow"><button class="btn btn-teal" id="cjSave">Noter la signification</button></div>`;
+      panel.querySelector('#cjSave').onclick=()=>{ const v=formValues(panel); if(!v.date){ toast('Indiquez la date de l\'acte.'); return; } if(v.date>todayISO()){ toast('La date de l\'acte ne peut pas être dans le futur.'); return; }
+        noterSignification(doc, v); if(!def.recu) toast('Signification notée.'); m.close(); refresh(); };
     }
   });
 }
@@ -228,6 +283,7 @@ function openDoc(type, bailId, preset){
         const d=Object.assign({}, preset, formValues(f)); saveDoc(type, x, d); }}
     ],
     onOpen:(bg)=>{
+      const qf=fields.filter(f=>f.quand); if(qf.length){ const majQ=()=>{ const el=bg.querySelector('[name=objet]'); const v=el?el.value:''; qf.forEach(f=>{ const w=bg.querySelector(`[data-fname="${f.n}"]`); if(w) w.style.display=f.quand.includes(v)?'':'none'; }); }; bg.addEventListener('change', majQ); majQ(); }
       const zone=()=>bg.querySelector('.mentions-zone');
       const maj=()=>{ const z=zone(); if(!z||!document.body.contains(bg)) return; z.outerHTML=mentionsBox(); };
       bg.addEventListener('click', e=>{ const t=e.target.closest('[data-fixm]'); if(!t) return; e.preventDefault(); ouvrirCorrectionMention(t.dataset.fixm, ctxBail(bailId)||x); });
