@@ -87,6 +87,11 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Correctif 2.10.1
+
+- **Congés enregistrés avant la 2.10.0** : la version précédente mettait le bail en préavis dès l'enregistrement du congé. Une alerte « Congé à vérifier » demande maintenant la date de réception. Si le congé a été reçu trop tard, le bail redevient en cours ; sinon le préavis est confirmé. Le bouton « Déjà vérifié » fait disparaître l'alerte.
+- **Plus-value en location meublée** : le lien pointe désormais vers l'article 84 de la loi de finances pour 2025 sur Légifrance.
+
 ## Nouveautés 2.10.0 (audit « notaire » du 5 décembre 2026)
 
 Le détail des constats est dans `AUDIT-2026-12-05-notaire.md`.

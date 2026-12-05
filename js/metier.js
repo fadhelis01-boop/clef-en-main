@@ -89,6 +89,8 @@ function dateLimiteCongeBailleur(bail, o){
   return {echeance:ech, effet:effet||ech, limite:limitePreavis(ech,m), mois:m, decale, note};
 }
 /* Congé du bailleur envoyé mais réception pas encore notée */
+/* Congé enregistré avant la 2.10.0 : bail mis en préavis sans date de réception */
+function congeAncien(bail){ return !!bail && bail.statut==='preavis' && !!bail.fin && /^Congé du bailleur/.test(bail.fin.motif||'') && !bail.fin.congeRecuLe && !bail.fin.receptionVerifiee && (!bail.congeBailleur || !!bail.congeBailleur.ancien); }
 function congeBailleurEnCours(bail){ const c=bail&&bail.congeBailleur; return c && !c.recuLe && !c.annule ? c : null; }
 function preavisLocataire(bail, reduit){
   if(bail.type!=='vide') return R('preavisLocMeuble');
@@ -528,6 +530,8 @@ function computeAlerts(){
       // congé bailleur : fenêtre
       const cg=dateLimiteCongeBailleur(bail); const cge=congeBailleurEnCours(bail);
       if(cge && bail.statut==='actif'){ const hors=t>cge.limite; alerte(L,hors?1:2,bien,bail, hors?'Congé : réception non notée, délai dépassé':'Congé envoyé : notez sa date de réception', hors?`Le congé préparé le ${fdate(cge.creeLe)} devait être reçu au plus tard le ${fdate(cge.limite)}. S'il l'a été, notez la date de réception ; sinon il est tardif et le bail sera reconduit.`:`${nom} : le délai de préavis court à partir de la réception (avis de réception signé, signification ou remise en main propre). Le bail passera en préavis une fois la date notée.`, cge.docId?[{l:'Noter la réception', fn:()=>openEnvoi(cge.docId)}]:[]); }
+      if(congeAncien(bail)){ const dc=STATE.docs.filter(d=>d.bailId===bail.id && d.type==='conge_bailleur').sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||'')).pop();
+        alerte(L,2,bien,bail,'Congé à vérifier : date de réception', `${nom} : ce congé a été enregistré avant la version 2.10.0, qui mettait le bail en préavis sans vérifier sa réception. Notez la date à laquelle le locataire l'a reçu : s'il l'a reçu trop tard, le bail redevient en cours.`, (dc?[{l:'Noter la réception', fn:()=>openEnvoi(dc.id)}]:[]).concat([{l:'Déjà vérifié', fn:()=>{ bail.fin.receptionVerifiee=true; upsert('baux', bail); refresh(); }}])); }
       if(bail.congeBailleur && bail.congeBailleur.horsDelai && !bail.congeBailleur.vu && bail.statut==='actif') alerte(L,2,bien,bail,'Congé reçu hors délai : '+nom, `Reçu le ${fdate(bail.congeBailleur.recuLe)}, après le ${fdate(bail.congeBailleur.limite)} : le bail est reconduit. Un nouveau congé sera possible pour l'échéance suivante.`, [{l:'Compris', fn:()=>{ bail.congeBailleur.vu=true; upsert('baux', bail); refresh(); }}]);
       if(cg && bail.statut==='actif' && !cge){ const j=diffDays(t, cg.limite); if(j>=0 && j<=90) alerte(L,3,bien,bail,'Échéance du bail le '+fdate(cg.echeance), `Si vous souhaitez vendre, reprendre le logement ou ne pas renouveler pour motif sérieux, le congé doit être REÇU par le locataire avant le ${fdate(cg.limite)} (${cg.mois} mois). Sinon le bail se renouvelle automatiquement.`, [{l:'Donner congé', fn:()=>openDoc('conge_bailleur', bail.id)}]); }
       if(!reconductible(bail)){ const fin=echeanceBail(bail); const j=diffDays(t, fin); if(j>=0 && j<=45) alerte(L,2,bien,bail,'Fin du bail le '+fdate(fin), `${TYPES_BAIL[bail.type].l} : il prend fin automatiquement. Organisez l'état des lieux de sortie.`, [{l:'État des lieux de sortie', fn:()=>openEDL(bail.id,'sortie')}]); }

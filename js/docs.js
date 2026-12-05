@@ -682,10 +682,13 @@ const DOCS = {
     /* le bail ne passe en préavis qu'une fois la réception du congé notée (voir « recu ») */
     after:(x,d,doc)=>{ const cg=dateLimiteCongeBailleur(x.bail,{motif:d.motif})||{};
       x.bail.congeBailleur={docId:doc&&doc.id, motif:d.motif, echeance:cg.echeance, effet:cg.effet||cg.echeance, limite:cg.limite, creeLe:todayISO()}; upsert('baux', x.bail); },
-    recu:(x,doc,date)=>{ const c=x.bail.congeBailleur && (!doc || !x.bail.congeBailleur.docId || x.bail.congeBailleur.docId===doc.id) ? x.bail.congeBailleur : null;
+    recu:(x,doc,date)=>{ let c=x.bail.congeBailleur && (!doc || !x.bail.congeBailleur.docId || x.bail.congeBailleur.docId===doc.id) ? x.bail.congeBailleur : null;
+      /* congé enregistré avant la 2.10.0 : le bail était mis en préavis dès l'enregistrement ; on reconstitue le congé */
+      if(!c && doc && doc.data && !x.bail.congeBailleur && congeAncien(x.bail)){ const cg=dateLimiteCongeBailleur(x.bail,{motif:doc.data.motif, ref:doc.createdAt})||{};
+        c=x.bail.congeBailleur={docId:doc.id, motif:doc.data.motif, echeance:cg.echeance, effet:cg.effet||cg.echeance, limite:cg.limite, creeLe:doc.createdAt, ancien:true}; }
       if(!c) return {ok:false, msg:'Ce congé n\'est plus celui en cours sur le bail.'};
       c.recuLe=date;
-      if(date>c.limite){ c.horsDelai=true; upsert('baux', x.bail); return {ok:false, msg:'Reçu le '+fdate(date)+', après le '+fdate(c.limite)+' : ce congé est tardif. Il ne met pas fin au bail au '+fdate(c.echeance)+', qui est reconduit. Pour l\'échéance suivante, il faudra donner un nouveau congé dans les délais.'}; }
+      if(date>c.limite){ c.horsDelai=true; if(c.ancien && congeAncien(x.bail)){ x.bail.statut='actif'; x.bail.fin=null; } upsert('baux', x.bail); return {ok:false, msg:'Reçu le '+fdate(date)+', après le '+fdate(c.limite)+' : ce congé est tardif. Il ne met pas fin au bail au '+fdate(c.echeance)+', qui est reconduit. Pour l\'échéance suivante, il faudra donner un nouveau congé dans les délais.'}; }
       x.bail.statut='preavis'; x.bail.fin=Object.assign(x.bail.fin||{}, {date:c.effet, motif:'Congé du bailleur ('+({vente:'vente',reprise:'reprise',legitime:'motif légitime et sérieux'}[c.motif]||c.motif)+')', congeRecuLe:date}); upsert('baux', x.bail);
       return {ok:true, msg:'Réception notée : le bail prendra fin le '+fdate(c.effet)+'.'}; } },
   restitution_depot: { l:'Restitution du dépôt de garantie', g:'sortie', ic:'💶', envoi:'lrar', d:'Décompte des retenues justifiées, délai et pénalités calculés.',
