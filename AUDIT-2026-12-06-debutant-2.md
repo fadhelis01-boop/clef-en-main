@@ -86,7 +86,7 @@ Tests à prévoir :
 
 ## Suite donnée (version 2.14.0)
 
-Tous les constats sont traités ; 8 tests ajoutés (216 au total).
+Tous les constats sont traités ; 11 tests ajoutés (219 au total). Corrigé pendant la vérification : avec la case « pas de locataire dans les 18 derniers mois », le contrôle comparait le loyer à 0 € ; la détection du dépôt ne reconnaissait que des montants exacts au centime.
 
 | N° | Correction |
 |---|---|
