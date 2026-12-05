@@ -87,6 +87,21 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.8.0 (audit « gestionnaire expérimenté » et « UI/UX » du 5 décembre 2026)
+
+Le détail des constats est dans `AUDIT-2026-12-05-pro-ux.md`.
+
+- **Aide au logement versée au propriétaire (tiers payant)** : la part CAF/MSA attendue n'est plus comptée comme une dette du locataire. Les soldes, l'accueil, les cartes des biens et le bouton « Encaissé » distinguent la part CAF et la part du locataire. Un bouton « Aide CAF reçue » enregistre le versement en un clic. Une alerte prévient si l'aide n'arrive plus depuis plus de 2 mois.
+- **Signalement CAF** : il n'est plus demandé à la 2ᵉ échéance impayée, mais quand la dette atteint 2 mois de loyer et charges nets de l'aide, comme le prévoit la règle.
+- **Visale et assurance loyers impayés** : nouvelle alerte « Déclarer l'impayé » dès le premier mois, avec le lien vers l'espace Visale et un bouton « C'est déclaré ».
+- **Départ d'un colocataire** : bouton « Un colocataire part » sur la fiche du bail. Il retire le colocataire, ajoute le remplaçant éventuel, calcule la fin de sa solidarité (6 mois après le congé, ou l'arrivée du remplaçant) et prépare l'avenant.
+- **Page Loyers** : l'arriéré des mois précédents s'affiche sous chaque ligne et dans le bandeau.
+- **Régularisations de charges en retard** : une seule alerte liste tous les exercices en retard, et elle devient urgente à l'approche de la prescription.
+- **Restauration d'une copie** : l'appli compare la copie avec vos données (date, nombre et dernier paiement) et avertit si elle paraît plus ancienne.
+- **Révision du loyer** : elle n'est plus proposée quand le locataire part dans moins de 60 jours.
+- **Accueil** : les points à faire sont rangés en trois blocs (Urgent, À traiter, Plus tard), triés par logement. Les points non urgents ont un bouton « Plus tard » qui les met de côté 7 jours.
+- **Interface** : la pastille DPE ne recouvre plus le montant dû. Les erreurs de saisie s'affichent dans la fenêtre, près du champ, et sont lues par les lecteurs d'écran. Au clavier, le focus reste dans la fenêtre ouverte et revient au bouton de départ à la fermeture. Le parcours « Ma première location » est masqué pour les baux repris en cours et placé après les informations du bail. Onglets d'un bien sur une grille régulière sur téléphone. Boutons « ? » plus faciles à toucher, gris plus contrasté, anneau de focus sur les champs.
+
 ## Nouveautés 2.7.0 (audit « propriétaire débutant » du 5 décembre 2026)
 
 Le détail des constats est dans `AUDIT-2026-12-05-debutant.md`.

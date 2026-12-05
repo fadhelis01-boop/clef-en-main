@@ -18,8 +18,8 @@ function openBailleurForm(id){
     {n:'iban', l:'IBAN pour recevoir les loyers (facultatif)', t:'text', v:b?b.iban:'', h:'Proposé par défaut dans les nouveaux baux et avis d\'échéance.'},
     {n:'monogramme', l:'Orner l\'en-tête de mes documents d\'un monogramme à mes initiales', t:'check', v:b?b.monogramme!==false:true, h:'Un sceau discret, dessiné à partir de vos initiales (ou de celles de la société), en haut à gauche de chaque courrier, quittance et acte.'}],'bl'),
     actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg);
-      if(['physique','indivision'].includes(v.type) && !v.nom && !v.raison){ toast('Indiquez au moins un nom.'); return false; }
-      if(['sci','morale'].includes(v.type) && !v.raison){ toast('Indiquez le nom de la société.'); return false; }
+      if(['physique','indivision'].includes(v.type) && !v.nom && !v.raison){ erreurForm('Indiquez au moins un nom.', 'nom'); return false; }
+      if(['sci','morale'].includes(v.type) && !v.raison){ erreurForm('Indiquez le nom de la société.', 'raison'); return false; }
       const nb=upsert('bailleurs', Object.assign(b||{id:uid('bl')}, v)); toast('Coordonnées enregistrées.');
       if(!b && !STATE.biens.length){ setTimeout(()=>openBienForm(null, nb.id), 200); } else refresh(); }}]});
   const t=()=>{ const v=(m.el.querySelector('[name=type]:checked')||{}).value; ['raison','siret','representant'].forEach(n=>{ const f=m.el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=(v==='physique'&&n!=='siret')?'none':''; }); const fi=m.el.querySelector('[data-fname=indivisaires]'); if(fi) fi.style.display=v==='indivision'?'':'none'; ['civilite','prenom'].forEach(n=>{ const f=m.el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=['sci','morale'].includes(v)?'none':''; }); };
@@ -233,7 +233,7 @@ function wizOpen(){
   if(WIZ.modal) WIZ.modal.close();
   WIZ.modal=openModal({ title:`<span class="wizstep">Étape ${WIZ.step+1} / ${n}</span> ${st.t}`, wide:true, sticky:true, body:`<div class="wizbar"><span style="width:${(WIZ.step+1)/n*100}%"></span></div><div class="wizbody">${body}</div>`,
     actions:[ {label:WIZ.step?'← Précédent':'Annuler', onClick:()=>{ wizCollect(); if(WIZ.step){ WIZ.step--; wizOpen(); return false; } WIZ=null; }},
-      st.k==='recap' ? {label: WIZ.d.existant==='existant'?'Enregistrer le bail':'Créer le bail', cls:'btn-amber', onClick:()=>wizFinish()} : {label:'Suivant →', cls:'btn-teal', onClick:()=>{ wizCollect(); const err=st.valid&&st.valid(WIZ.d); if(err){ toast(err, 5000); return false; } const bg=WIZ.modal.el; if(!formCheckRequired(bg)) return false; WIZ.step++; wizOpen(); return false; }} ]});
+      st.k==='recap' ? {label: WIZ.d.existant==='existant'?'Enregistrer le bail':'Créer le bail', cls:'btn-amber', onClick:()=>wizFinish()} : {label:'Suivant →', cls:'btn-teal', onClick:()=>{ wizCollect(); const err=st.valid&&st.valid(WIZ.d); if(err){ erreurForm(err); return false; } const bg=WIZ.modal.el; if(!formCheckRequired(bg)) return false; WIZ.step++; wizOpen(); return false; }} ]});
   const el=WIZ.modal.el;
   if(st.k==='loyer'){ const upd=()=>{ wizCollect(); const b=wizBuildBail(); const c=controlesBail(b, WIZ.bien).filter(x=>/loyer|Dépôt|dépôt|Zone|Encadrement|Complément|classé/i.test(x.t)); const box=el.querySelector('#wizChecks'); if(box) box.innerHTML = c.length?`<ul class="checks">${c.map(x=>`<li class="${x.lv}">${esc(x.t)}</li>`).join('')}</ul>`:''; const dep=el.querySelector('[name=depot]'); if(dep){ dep.placeholder='max '+eur(depotMax(b)); if(dep.dataset.touched!=='1' && num(WIZ.d.loyerHC)>0){ dep.value=String(depotMax(b)).replace('.',','); WIZ.d.depot=depotMax(b); } } };
     const depIn=el.querySelector('[name=depot]'); if(depIn){ if(WIZ.d.depot!=='' && WIZ.d.depot!==undefined) depIn.dataset.touched=String(WIZ.d.depot)!==String(depotMax(wizBuildBail()))?'1':''; depIn.addEventListener('input', ()=>depIn.dataset.touched='1'); }
@@ -305,6 +305,7 @@ function wizFinish(){
 function editBail(bailId){
   const b=byId('baux',bailId); const l=b.locataires||[];
   const cautions=(b.garants||[]).filter(g=>g.type==='personne');
+  const aplAvant=!!b.aplTiersPayant;
   const irlManquant=b.type!=='mobilite' && b.revision!==false && !(b.irl||{}).trimestre;
   const m=openModal({title:'Modifier le bail', wide:true, body:`<form onsubmit="return false">${formHtml([
     {t:'section', l:'Locataires'}, ...l.flatMap((x,i)=>[{n:`l${i}_civilite`, l:'Civilité', t:'select', v:x.civilite||'', o:[['',''],['Madame','Madame'],['Monsieur','Monsieur']], col:3},{n:`l${i}_prenom`, l:'Prénom', t:'text', v:x.prenom, col:3},{n:`l${i}_nom`, l:'Nom', t:'text', v:x.nom, col:3},{n:`l${i}_email`, l:'E-mail', t:'text', v:x.email, col:3},{n:`l${i}_tel`, l:'Téléphone', t:'text', v:x.tel, col:2},{n:`l${i}_adresseAvant`, l:'Adresse précédente', t:'text', v:x.adresseAvant, col:2}]),
@@ -322,7 +323,7 @@ function editBail(bailId){
       cautions.forEach((g,i)=>['civilite','prenom','nom','adresse','email'].forEach(k=>g[k]=v[`g${i}_${k}`]));
       if(b.fin) b.fin.adresseNouvelle=v.adresseNouvelle;
       if(irlManquant && v.irlTrim){ const z=irlZoneCp((byId('biens',b.bienId)||{}).cp); b.irl={trimestre:v.irlTrim, valeur:irlValeur(v.irlTrim, z), zone:z}; }
-      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto;
+      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto; if(b.aplTiersPayant && !aplAvant) b.aplDepuis=monthFirst(monthKey(todayISO())); if(!b.aplTiersPayant) delete b.aplDepuis;
       if(b.statut==='brouillon'){ /* le brouillon peut encore tout changer : relancer l'assistant */ }
       upsert('baux',b); toast('Bail mis à jour.'); refresh(); }}]});
 }

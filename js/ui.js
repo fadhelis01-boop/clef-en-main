@@ -45,8 +45,20 @@ function aideBtn(k){ return `<button class="helpbtn" onclick="openGuide('${k}')"
 function head(t, sub, right, aide){ return `<div class="pagehead"><div><h1>${t}${aide?' '+aideBtn(aide):''}</h1>${sub?`<p>${sub}</p>`:''}</div>${right?`<div class="ph-right">${right}</div>`:''}</div>`; }
 function bindAlertButtons(root){ root.querySelectorAll('[data-afn]').forEach(b=>b.onclick=()=>{ const f=ALERT_FN[b.dataset.afn]; if(f) f(); }); }
 function alertCard(a, i){
-  const acts=a.actions.map((ac,j)=>{ const k='a'+i+'_'+j; ALERT_FN[k]=ac.fn; return `<button class="btn btn-sm ${j===0?'btn-teal':'btn-ghost'}" data-afn="${k}">${ac.l}</button>`; }).join('');
+  let acts=a.actions.map((ac,j)=>{ const k='a'+i+'_'+j; ALERT_FN[k]=ac.fn; return `<button class="btn btn-sm ${j===0?'btn-teal':'btn-ghost'}" data-afn="${k}">${ac.l}</button>`; }).join('');
+  if(a.niv>1 && a.key){ const k='a'+i+'_tard'; ALERT_FN[k]=()=>{ reporterAlerte(a.key, 7); toast('Reporté de 7 jours.'); refresh(); }; acts+=`<button class="btn btn-sm btn-ghost alert-tard" data-afn="${k}" title="Masquer ce point pendant 7 jours">Plus tard</button>`; }
   return `<div class="alert lv${a.niv}"><div class="alert-dot" aria-hidden="true"></div><div class="alert-body"><div class="alert-t">${esc(a.titre)}</div><div class="alert-d">${esc(a.texte)}</div>${acts?`<div class="btnrow">${acts}</div>`:''}</div></div>`;
+}
+
+/* Trois blocs : urgent (argent, délais légaux) toujours ouvert ; « à traiter » ouvert ; « plus tard » replié.
+   Dans chaque bloc, les points d'un même logement se suivent. Index global pour ALERT_FN. */
+function alertesGroupees(alerts){
+  let i=0; const ordre=a=>(a.bienId?nomBien(byId('biens',a.bienId)||{}):'~');
+  const bloc=(niv, titre, ouvert)=>{ const L=alerts.filter(a=>a.niv===niv).sort((a,b)=>ordre(a).localeCompare(ordre(b))); if(!L.length) return '';
+    const cartes=L.map(a=>alertCard(a, i++)).join('');
+    return ouvert ? `<h3 class="alert-grp lv${niv}">${titre} <span class="muted">(${L.length})</span></h3><div class="alerts">${cartes}</div>`
+      : `<details class="alert-plus"><summary class="alert-grp lv${niv}">${titre} <span class="muted">(${L.length})</span></summary><div class="alerts">${cartes}</div></details>`; };
+  return bloc(1,'Urgent',true) + bloc(2,'À traiter',true) + bloc(3,'Plus tard', alerts.length<=6);
 }
 
 /* =====================================================================================
@@ -57,7 +69,7 @@ function scrAccueil(m){
   if(!STATE.bailleurs.length && !STATE.biens.length && !STATE.fiches.length){ return scrBienvenue(m); }
   const baux=bauxEnCours();
   let attendu=0, recu=0, impTot=0;
-  const rows=baux.map(b=>{ const l=etatMois(b, mk); const c=compteLocatif(b); if(l){ attendu+=l.montant; recu+=l.paye; } if(c.solde>0) impTot+=c.solde; return {b, l, c}; });
+  const rows=baux.map(b=>{ const l=etatMois(b, mk); const c=compteLocatif(b); if(l){ attendu+=l.montant; recu+=l.paye; } if(c.soldeLocataire>0) impTot+=c.soldeLocataire; return {b, l, c}; });
   const alerts=computeAlerts();
   const urg=alerts.filter(a=>a.niv===1).length;
   m.innerHTML = head('Bonjour'+(STATE.bailleurs[0]&&STATE.bailleurs[0].prenom?' '+esc(STATE.bailleurs[0].prenom):''), fdate(t).replace(/^./,c=>c.toUpperCase())) + bandeauInstallation() + bandeauCopie() + accueilParcoursHtml() + `
@@ -67,7 +79,7 @@ function scrAccueil(m){
       <div class="kpi"><div class="k">Biens</div><div class="v">${baux.length} loué${baux.length>1?'s':''} <small>/ ${biensActifs().length}</small></div><div class="s">${MAX_BIENS-biensActifs().length} emplacement(s) libre(s)</div></div>
     </div>
     <section><h2 class="sect">À faire ${urg?`<span class="badge">${urg} urgent${urg>1?'s':''}</span>`:''}</h2>
-      ${alerts.length? `<div class="alerts">${alerts.slice(0,12).map(alertCard).join('')}</div>${alerts.length>12?`<p class="hint">+ ${alerts.length-12} autres points dans chaque bien.</p>`:''}` : `<div class="card empty small"><div class="ic">✅</div><p>Rien d'urgent. Tout est en ordre.</p></div>`}
+      ${alerts.length? alertesGroupees(alerts) : `<div class="card empty small"><div class="ic">✅</div><p>Rien d'urgent. Tout est en ordre.</p></div>`}
     </section>
     ${rows.length?`<section><h2 class="sect">Ce mois-ci</h2><div class="card list">
       ${rows.map(({b,l,c})=>{ const bien=bienDe(b); const et=l?l.etat:'avenir';
@@ -124,12 +136,11 @@ function scrBiens(m){
 function bienCard(b){
   const bail=bailCourant(b.id); const st=bail?STATUTS_BAIL[bail.statut]:{l:'Libre',c:'amber'};
   let info='';
-  if(bail && ['actif','preavis'].includes(bail.statut)){ const c=compteLocatif(bail); info=`<div class="bc-meta"><span>${eur(totalMensuel(bail))}/mois</span>${c.solde>0.01?`<span class="neg">Dû : ${eur(c.solde)}</span>`:'<span class="pos">À jour</span>'}</div>`; }
+  if(bail && ['actif','preavis'].includes(bail.statut)){ const c=compteLocatif(bail); info=`<div class="bc-meta"><span>${eur(totalMensuel(bail))}/mois</span>${c.soldeLocataire>0.01?`<span class="neg">Dû : ${eur(c.soldeLocataire)}</span>`:'<span class="pos">À jour</span>'}</div>`; }
   return `<div class="bcard" onclick="go('bien',{id:'${b.id}'})" tabindex="0" role="button" onkeydown="if(event.key==='Enter')this.click()">
-    <div class="bc-top"><div class="bc-ic" aria-hidden="true">${b.type==='Maison'?'🏡':'🏢'}</div>${pill(st.l, st.c)}</div>
+    <div class="bc-top"><div class="bc-ic" aria-hidden="true">${b.type==='Maison'?'🏡':'🏢'}</div><div class="bc-tags">${dpeClasse(b)?`<span class="dpe dpe-${dpeClasse(b)}" title="Classe DPE ${dpeClasse(b)}" aria-label="Classe DPE ${dpeClasse(b)}">${dpeClasse(b)}</span>`:''}${pill(st.l, st.c)}</div></div>
     <h3>${esc(nomBien(b))}</h3><div class="bc-addr">${esc(adresseBien(b))}</div>
-    <div class="bc-loc">${bail?'👤 '+esc(nomsLocataires(bail))+' · '+TYPES_BAIL[bail.type].court:'Aucun locataire'}</div>${info}
-    ${dpeClasse(b)?`<span class="dpe dpe-${dpeClasse(b)}" title="Classe DPE">${dpeClasse(b)}</span>`:''}</div>`;
+    <div class="bc-loc">${bail?'👤 '+esc(nomsLocataires(bail))+' · '+TYPES_BAIL[bail.type].court:'Aucun locataire'}</div>${info}</div>`;
 }
 async function reactiverBien(id){
   if(biensActifs().length>=MAX_BIENS){ toast('Les 6 emplacements sont occupés : archivez d\'abord un autre bien.'); return; }
@@ -164,7 +175,8 @@ function tabLocation(a, bien, bail){
   }
   const x=ctxBail(bail.id); const c=compteLocatif(bail); const rv=revisionInfo(bail); const ech=echeanceBail(bail); const cg=dateLimiteCongeBailleur(bail);
   const l=loyerA(bail, todayISO());
-  a.innerHTML = (parcoursVisible(bien)?parcoursHtml(bien):'') + `${bail.statut==='brouillon'?`<div class="infobox warn"><b>Bail en préparation.</b> Imprimez-le, signez-le avec le locataire, puis indiquez-le ici : les loyers commenceront à être suivis. <div class="btnrow"><button class="btn btn-teal btn-sm" onclick="marquerSigne('${bail.id}')">Le bail est signé</button><button class="btn btn-ghost btn-sm" onclick="openDoc('contrat_bail','${bail.id}')">Imprimer le bail</button><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier</button><button class="btn btn-ghost btn-sm" onclick="supprimerBail('${bail.id}')">Abandonner</button></div></div>`:''}
+  const pc=parcoursVisible(bien)?parcoursHtml(bien):''; /* bail signé : le parcours passe après les informations utiles */
+  a.innerHTML = (bail.statut==='brouillon'?pc:'') + `${bail.statut==='brouillon'?`<div class="infobox warn"><b>Bail en préparation.</b> Imprimez-le, signez-le avec le locataire, puis indiquez-le ici : les loyers commenceront à être suivis. <div class="btnrow"><button class="btn btn-teal btn-sm" onclick="marquerSigne('${bail.id}')">Le bail est signé</button><button class="btn btn-ghost btn-sm" onclick="openDoc('contrat_bail','${bail.id}')">Imprimer le bail</button><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier</button><button class="btn btn-ghost btn-sm" onclick="supprimerBail('${bail.id}')">Abandonner</button></div></div>`:''}
     ${bail.statut==='sortie'?`<div class="card cta brick"><div><h2>Le locataire est parti</h2><p>Dernières étapes : état des lieux de sortie, restitution du dépôt (${restitutionInfo(bail)?'avant le '+fdate(restitutionInfo(bail).limite):'1 mois, ou 2 mois en cas de dégradations'}), solde du compte. Le bail sera ensuite archivé automatiquement ; le logement est déjà disponible pour un nouveau bail.</p></div>
       <div class="btnrow"><button class="btn btn-ghost" onclick="openEDL('${bail.id}','sortie')">État des lieux</button><button class="btn btn-ghost" onclick="openDoc('restitution_depot','${bail.id}')">Restituer le dépôt</button><button class="btn btn-brick" onclick="clotureManuelle('${bail.id}')">Clôturer le bail</button><button class="btn btn-amber" onclick="startAssistantBail('${bien.id}')">Préparer le bail suivant</button></div></div>`:''}
     <div class="grid2">
@@ -176,16 +188,18 @@ function tabLocation(a, bien, bail){
         ${bail.statut==='preavis'?`<dt>Départ prévu</dt><dd><b>${fdate(bail.fin.date)}</b> (${esc(bail.fin.motif||'')})</dd>`:''}
         <dt>Garant(s)</dt><dd>${(bail.garants||[]).map(g=>g.type==='visale'?'Visale'+(g.visa?' n° '+esc(g.visa):''):esc(nomPersonne(g)||g.libelle||'—')).join(', ')||'Aucun'}</dd>
         <dt>Assurance du locataire</dt><dd>${bail.assuranceEcheance?(bail.assuranceEcheance<todayISO()?'<span class="neg">Expirée le '+fdate(bail.assuranceEcheance)+'</span>':'Valable jusqu\'au '+fdate(bail.assuranceEcheance)):'<span class="neg">Non fournie</span>'} <button class="linkbtn" onclick="openAssurance('${bail.id}')">mettre à jour</button></dd>
-      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button></div></div>
+        ${(bail.locatairesSortis||[]).length?`<dt>Colocataire(s) sorti(s)</dt><dd>${bail.locatairesSortis.map(s=>esc(nomPersonne(s))+' — parti le '+fdate(s.sortiLe)+(s.solidariteJusquau>=todayISO()?`<br><small>Reste solidaire des loyers jusqu'au ${fdate(s.solidariteJusquau)}</small>`:'')).join('<br>')}</dd>`:''}
+      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}</div></div>
       <div class="card"><h3>L'argent</h3><dl class="dl">
         <dt>Loyer hors charges</dt><dd>${eur(l.loyerHC)}</dd>
         <dt>${bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'}</dt><dd>${eur(l.charges)}</dd>
         <dt>Total mensuel</dt><dd><b>${eur(l.loyerHC+l.charges)}</b> — le ${esc(bail.jourPaiement||1)} du mois</dd>
         <dt>Dépôt de garantie</dt><dd>${eur(bail.depot)}</dd>
-        <dt>Solde du compte</dt><dd>${c.solde>0.01?`<span class="neg">${eur(c.solde)} dus</span>`:c.solde<-0.01?`<span class="pos">${eur(-c.solde)} d'avance</span>`:'<span class="pos">À jour</span>'}</dd>
+        <dt>Solde du compte</dt><dd>${c.cafAttendue>0.01?`<small>Aide CAF/MSA attendue : ${eur(c.cafAttendue)}</small><br>`:''}${c.soldeLocataire>0.01?`<span class="neg">${eur(c.soldeLocataire)} dus par le locataire</span>`:c.solde>0.01?'<span class="pos">Part du locataire réglée</span>':c.solde>0.01?`<span class="neg">${eur(c.solde)} dus</span>`:c.solde<-0.01?`<span class="pos">${eur(-c.solde)} d'avance</span>`:'<span class="pos">À jour</span>'}</dd>
         <dt>Révision IRL</dt><dd>${rv.possible?(rv.dejaFaite?'Faite cette année':(rv.publie?`Possible ${rv.enRetard?'dès maintenant':'le '+fdate(rv.anniversaire)} : ${eur(rv.nouveau)}`:'Prochain indice pas encore publié')):esc(rv.raison)} <button class="linkbtn" onclick="openGuide('revision')">comment ?</button></dd>
       </dl><div class="btnrow"><button class="btn btn-teal btn-sm" onclick="openPaiement('${bail.id}')">Encaisser</button><button class="btn btn-ghost btn-sm" onclick="go('bien',{id:'${bien.id}',tab:'loyers'})">Compte détaillé</button></div></div>
     </div>
+    ${bail.statut!=='brouillon'?pc:''}
     <h2 class="sect">Que voulez-vous faire ?</h2>
     ${evolutionsHtml(bail)}
     ${bail.statut==='preavis'?`<div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="openAnnonce('${bien.id}')">📣 Rédiger l'annonce pour le prochain locataire</button></div>`:''}
@@ -220,8 +234,8 @@ async function marquerSigne(bailId){
   const avant = pre.length ? `<div class="infobox warn"><b>Avant de signer, il manque ${pre.length===1?'un élément':pre.length+' éléments'} :</b><ul>${pre.map(p=>`<li>${esc(p.t)} <button type="button" class="linkbtn" data-prefix="${p.fix}">compléter</button></li>`).join('')}</ul></div>` : '';
   const md=openModal({title:'Le bail est signé', body:avant+alerte+formHtml(champs),
     actions:[{label:'Annuler'},{label:'Confirmer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
-      if(!decenceFaite && !v.decence){ toast('Cochez d\'abord la case : le logement doit être décent pour être loué.'); return false; }
-      if(pre.length && !v.force){ toast('Complétez d\'abord les éléments manquants, ou cochez « Je signe quand même ».', 5000); return false; }
+      if(!decenceFaite && !v.decence){ erreurForm('Cochez d\'abord la case : le logement doit être décent pour être loué.', 'decence'); return false; }
+      if(pre.length && !v.force){ erreurForm('Complétez d\'abord les éléments manquants, ou cochez « Je signe quand même ».', 'force'); return false; }
       if(!decenceFaite){ bien.parcours=Object.assign(bien.parcours||{}, {decence:true}); upsert('biens', bien); }
       b.dateSignature=v.dateSignature; b.statut='actif'; upsert('baux',b); toast('Bail en cours : les loyers sont suivis.'); refresh(); }}]});
   md.el.querySelectorAll('[data-prefix]').forEach(x=>x.onclick=()=>{ md.close(); ouvrirPrerequis(x.dataset.prefix, b); });
@@ -259,7 +273,9 @@ function tabLoyers(a, bien, bail){
 }
 function quickEncaisser(bailId, mk){
   const b=byId('baux',bailId); const l=etatMois(b, mk) || echeancesBail(b, monthLast(mk)).find(e=>e.key===mk);
-  const reste = l ? (l.reste!==undefined? l.reste : l.montant) : totalMensuel(b);
+  let reste = l ? (l.reste!==undefined? l.reste : l.montant) : totalMensuel(b);
+  // tiers payant : le locataire ne verse que la part non couverte par l'aide CAF/MSA encore attendue
+  if(b.aplTiersPayant){ const ca=compteLocatif(b).cafAttendue; reste=Math.max(0, r2(reste - Math.min(num(b.aplMontant), ca))); if(!(reste>0)){ toast('La part du locataire est réglée ; il reste l\'aide CAF/MSA à recevoir (bouton « Aide CAF reçue »).', 5000); return; } }
   upsert('paiements', {id:uid('pa'), bailId, date:todayISO(), montant:r2(reste), mode:b.modePaiement||'virement', origine:'locataire', note:'Loyer '+monthLabel(mk)});
   toast('Paiement de '+eur(reste)+' enregistré.');
   refresh();
@@ -269,20 +285,45 @@ function toastAction(msg, label, fn){
   const t=document.createElement('div'); t.className='toast withact'; t.innerHTML=`<span>${esc(msg)}</span><button>${esc(label)}</button>`;
   t.querySelector('button').onclick=()=>{ t.remove(); fn(); }; document.body.appendChild(t); setTimeout(()=>t.remove(), 7000);
 }
-function openPaiement(bailId, payId){
-  if(!bailId) return pickBail(id=>openPaiement(id));
+function openPaiement(bailId, payId, preset){
+  if(!bailId) return pickBail(id=>openPaiement(id)); preset=preset||{};
   const b=byId('baux',bailId); const p=payId?byId('paiements',payId):null; const c=compteLocatif(b);
   const prochaine = c.lignes.filter(l=>l.montant>0 && l.reste>0.005).sort((a,b)=>a.due.localeCompare(b.due))[0];
-  const def = p ? p.montant : (c.solde>0 ? c.solde : prochaine ? prochaine.reste : totalMensuel(b));
-  openModal({title:p?'Modifier le paiement':'Encaisser un paiement', body:`<p class="muted">${esc(nomsLocataires(b))} — solde actuel : ${c.solde>0?eur(c.solde)+' dus':'à jour'}</p>`+formHtml([
+  const def = p ? p.montant : preset.montant!==undefined ? preset.montant : (c.soldeLocataire>0 ? c.soldeLocataire : c.solde>0 ? c.solde : prochaine ? prochaine.reste : totalMensuel(b));
+  openModal({title:p?'Modifier le paiement':'Encaisser un paiement', body:`<p class="muted">${esc(nomsLocataires(b))} — solde actuel : ${c.solde>0?eur(c.solde)+' dus':'à jour'}${c.cafAttendue>0.01?' (dont '+eur(c.cafAttendue)+' d\'aide CAF/MSA attendue)':''}</p>`+formHtml([
     {n:'montant', l:'Montant reçu (€)', t:'number', v:def, req:true, col:2}, {n:'date', l:'Date de réception', t:'date', v:p?p.date:todayISO(), req:true, col:2},
     {n:'mode', l:'Mode', t:'select', v:p?p.mode:(b.modePaiement||'virement'), o:[['virement','Virement'],['prélèvement','Prélèvement'],['chèque','Chèque'],['espèces','Espèces'],['autre','Autre']], col:2},
-    {n:'origine', l:'Payé par', t:'select', v:p?p.origine:'locataire', o:[['locataire','Le locataire'],['caf','CAF / MSA (aide au logement)'],['garant','La caution'],['visale','Visale'],['autre','Autre']], col:2},
+    {n:'origine', l:'Payé par', t:'select', v:p?p.origine:(preset.origine||'locataire'), o:[['locataire','Le locataire'],['caf','CAF / MSA (aide au logement)'],['garant','La caution'],['visale','Visale'],['autre','Autre']], col:2},
     {n:'note', l:'Note (facultatif)', t:'text', v:p?p.note:''}
     ],'pa'),
     actions:[ ...(p?[{label:'Supprimer', cls:'btn-ghost danger', onClick:async()=>{ if(await confirmBox('Supprimer ce paiement ?','Il ira dans la corbeille (récupérable 30 jours).','Supprimer',true)){ softDelete('paiements', p.id, 'Paiement '+eur(p.montant)); refresh(); } }}]:[]),
-      {label:'Annuler'}, {label:'Enregistrer', cls:'btn-teal', onClick:(cl,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg); if(!(num(v.montant)>0)){ toast('Montant invalide.'); return false; }
+      {label:'Annuler'}, {label:'Enregistrer', cls:'btn-teal', onClick:(cl,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg); if(!(num(v.montant)>0)){ erreurForm('Indiquez un montant supérieur à 0.', 'montant'); return false; }
         upsert('paiements', Object.assign(p||{id:uid('pa'), bailId}, {montant:r2(num(v.montant)), date:v.date, mode:v.mode, origine:v.origine, note:v.note})); toast('Paiement enregistré.'); refresh(); }} ]});
+}
+/* Départ d'un colocataire (article 8-1 de la loi du 6 juillet 1989) : sa solidarité cesse à l'arrivée d'un remplaçant
+   inscrit au bail, et au plus tard 6 mois après la date d'effet de son congé. */
+function openDepartColoc(bailId){
+  const b=byId('baux',bailId); const L=b.locataires||[]; if(L.length<2) return;
+  const m=openModal({title:'Un colocataire part', wide:true, body:`<form onsubmit="return false">${formHtml([
+    {n:'qui', l:'Colocataire qui part', t:'select', v:'0', o:L.map((l,i)=>[String(i), nomPersonne(l)])},
+    {n:'dateFin', l:'Date d\'effet de son congé (fin du préavis)', t:'date', v:todayISO(), req:true, col:2},
+    {n:'remplace', l:'Un nouveau colocataire le remplace et sera inscrit au bail', t:'check', v:false},
+    {n:'n_civilite', l:'Civilité', t:'select', v:'', o:[['',''],['Madame','Madame'],['Monsieur','Monsieur']], col:3}, {n:'n_prenom', l:'Prénom', t:'text', col:3}, {n:'n_nom', l:'Nom', t:'text', col:3},
+    {n:'n_email', l:'E-mail', t:'text', col:2}, {n:'n_entree', l:'Date d\'entrée au bail', t:'date', v:todayISO(), col:2},
+    {n:'i', t:'info', l:'À enregistrer à la date du départ effectif. Sans remplaçant, le colocataire sortant (et sa caution) reste tenu des loyers impayés jusqu\'à 6 mois après la fin de son préavis. Un avenant au bail est ensuite proposé, à signer par tous.'}],'dc')}</form>`,
+    actions:[{label:'Annuler'},{label:'Enregistrer le départ', cls:'btn-teal', onClick:(c,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg);
+      const i=num(v.qui), s=L[i]; if(!s) return false;
+      if(v.remplace && !(v.n_prenom&&v.n_nom)){ erreurForm('Indiquez le prénom et le nom du nouveau colocataire.', 'n_prenom'); return false; }
+      const fin=v.dateFin, solid = v.remplace ? (v.n_entree||fin) : addMonths(fin, 6);
+      b.locatairesSortis=b.locatairesSortis||[]; b.locatairesSortis.push(Object.assign({}, s, {sortiLe:fin, solidariteJusquau:solid, remplacePar: v.remplace?(v.n_prenom+' '+v.n_nom):''}));
+      b.locataires=L.filter((x,j)=>j!==i);
+      const nouveau = v.remplace ? {id:uid('lo'), civilite:v.n_civilite, prenom:v.n_prenom, nom:v.n_nom, email:v.n_email, entreLe:v.n_entree} : null;
+      if(nouveau) b.locataires.push(nouveau);
+      upsert('baux', b); toast(nomPersonne(s)+' retiré(e) du bail'+(nouveau?' ; '+nomPersonne(nouveau)+' ajouté(e)':'')+'.', 4500); refresh();
+      setTimeout(()=>openDoc('avenant', b.id, {objet:'Départ de '+nomPersonne(s)+(nouveau?' et entrée de '+nomPersonne(nouveau):''),
+        texte:`${nomPersonne(s)} quitte le logement ; son congé prend effet le ${fdate(fin)}. `+(nouveau?`${nomPersonne(nouveau)} devient colocataire à compter du ${fdate(v.n_entree)}, aux mêmes conditions, et est tenu(e) solidairement avec les autres colocataires.`:`Conformément à l'article 8-1 de la loi du 6 juillet 1989, sa solidarité au titre des loyers et charges prend fin au plus tard le ${fdate(solid)}.`)+' Les autres clauses du bail restent inchangées.', effet: fin}), 350); }}]});
+  const t=()=>{ const on=m.el.querySelector('[name=remplace]').checked; ['n_civilite','n_prenom','n_nom','n_email','n_entree'].forEach(n=>{ const f=m.el.querySelector(`[data-fname=${n}]`); if(f) f.style.display=on?'':'none'; }); };
+  m.el.addEventListener('change', t); t();
 }
 function openExtra(bailId){
   openModal({title:'Ajouter une somme due ou un avoir', body:formHtml([
@@ -295,7 +336,7 @@ function delExtra(bailId, id){ const b=byId('baux',bailId); b.extras=(b.extras||
 function printReleve(bailId){
   const x=ctxBail(bailId); const c=compteLocatif(x.bail);
   let cumul=0; const evts=[]; c.lignes.filter(l=>l.due<=todayISO()).forEach(l=>evts.push({d:l.due, lib:l.label, debit:l.montant>0?l.montant:0, credit:l.montant<0?-l.montant:0}));
-  c.paiements.forEach(p=>evts.push({d:p.date, lib:'Paiement '+(p.mode||''), debit:0, credit:num(p.montant)})); evts.sort((a,b)=>a.d.localeCompare(b.d));
+  c.paiements.forEach(p=>evts.push({d:p.date, lib:(p.origine==='caf'?'Aide au logement versée par la CAF/MSA':p.origine==='garant'?'Paiement de la caution':p.origine==='visale'?'Indemnisation Visale':'Paiement '+(p.mode||'')), debit:0, credit:num(p.montant)})); evts.sort((a,b)=>a.d.localeCompare(b.d));
   const html=`<div class="docsheet">${papier(x,{nature:'Relevé de compte'})}<h1>Relevé du compte locatif</h1><p class="small">Arrêté au ${fdate(todayISO())}</p>
     <table><tr><th>Date</th><th>Libellé</th><th class="num">Dû</th><th class="num">Payé</th><th class="num">Solde</th></tr>${evts.map(e=>{ cumul=r2(cumul+e.debit-e.credit); return `<tr><td>${fdateCourt(e.d)}</td><td>${esc(e.lib)}</td><td class="num">${e.debit?eur(e.debit):''}</td><td class="num">${e.credit?eur(e.credit):''}</td><td class="num">${eur(cumul)}</td></tr>`; }).join('')}
     <tr class="tot"><td colspan="4">${c.solde>0?'Reste dû':'Solde'}</td><td class="num">${eur(c.solde)}</td></tr></table></div>`;
@@ -369,14 +410,14 @@ async function supprimerBailArchive(id){
 function scrLoyers(m){
   const mk=UI.p.mois||monthKey(todayISO());
   const baux=STATE.baux.filter(b=>b.statut!=='brouillon' && b.dateDebut && monthKey(b.dateDebut)<=mk && (!finEffective(b) || monthKey(finEffective(b))>=mk));
-  const rows=baux.map(b=>({b, l:etatMois(b,mk)})).filter(r=>r.l);
-  const att=rows.reduce((s,r)=>s+r.l.montant,0), rec=rows.reduce((s,r)=>s+r.l.paye,0);
+  const rows=baux.map(b=>{ const c=compteLocatif(b); const arr=r2(c.lignes.filter(x=>x.key<mk && x.due<=todayISO() && x.reste>0.005).reduce((s,x)=>s+x.reste,0)); const arrMois=c.lignes.filter(x=>x.key<mk && x.due<=todayISO() && x.reste>0.005).map(x=>monthLabel(x.key)); return {b, l:etatMois(b,mk), arr, arrMois}; }).filter(r=>r.l);
+  const att=rows.reduce((s,r)=>s+r.l.montant,0), rec=rows.reduce((s,r)=>s+r.l.paye,0), arrTot=r2(rows.reduce((s,r)=>s+r.arr,0));
   m.innerHTML = head('Loyers', 'Suivi du mois : notez les paiements reçus, envoyez les quittances.', '', 'loyers') + `
     <div class="monthnav"><button class="btn btn-ghost" onclick="go('loyers',{mois:'${prevMonthKey(mk)}'})" aria-label="Mois précédent">‹</button><b>${monthLabelCap(mk)}</b><button class="btn btn-ghost" onclick="go('loyers',{mois:'${nextMonthKey(mk)}'})" aria-label="Mois suivant">›</button></div>
-    <div class="kpis"><div class="kpi"><div class="k">Attendu</div><div class="v">${eur(att)}</div></div><div class="kpi"><div class="k">Reçu</div><div class="v">${eur(rec)}</div></div><div class="kpi ${att-rec>0.01&&mk<=monthKey(todayISO())?'bad':''}"><div class="k">Reste</div><div class="v">${eur(att-rec)}</div></div></div>
-    ${rows.length?`<div class="card list">${rows.map(({b,l})=>`<div class="lrow"><div class="lmain" onclick="go('bien',{id:'${b.bienId}',tab:'loyers'})"><b>${esc(nomsLocataires(b))}</b><span>${esc(nomBien(bienDe(b)))} · exigible le ${fdateCourt(l.due)}</span></div>
-      <div class="lamt">${eur(l.montant)}${l.paye>0&&l.etat!=='paye'?`<small>reçu ${eur(l.paye)}</small>`:''}</div><div>${etatPill(l.etat)}</div>
-      <div class="lact">${l.etat==='paye'?`<button class="btn btn-sm btn-ghost" onclick="openDoc('quittance','${b.id}',{mois:'${mk}'})">Quittance</button>`:`<button class="btn btn-sm btn-teal" onclick="quickEncaisser('${b.id}','${mk}')">Encaissé</button><button class="btn btn-sm btn-ghost" onclick="openPaiement('${b.id}')">Autre montant</button>`}</div></div>`).join('')}</div>
+    <div class="kpis"><div class="kpi"><div class="k">Attendu</div><div class="v">${eur(att)}</div></div><div class="kpi"><div class="k">Reçu</div><div class="v">${eur(rec)}</div></div><div class="kpi ${att-rec>0.01&&mk<=monthKey(todayISO())?'bad':''}"><div class="k">Reste</div><div class="v">${eur(att-rec)}</div>${arrTot>0.01?`<div class="s neg">+ ${eur(arrTot)} d'arriérés des mois précédents</div>`:''}</div></div>
+    ${rows.length?`<div class="card list">${rows.map(({b,l,arr,arrMois})=>`<div class="lrow"><div class="lmain" onclick="go('bien',{id:'${b.bienId}',tab:'loyers'})"><b>${esc(nomsLocataires(b))}</b><span>${esc(nomBien(bienDe(b)))} · exigible le ${fdateCourt(l.due)}</span></div>
+      <div class="lamt">${eur(l.montant)}${l.paye>0&&l.etat!=='paye'?`<small>reçu ${eur(l.paye)}</small>`:''}${arr>0.01?`<small class="neg">+ ${eur(arr)} d'arriéré (${esc(arrMois.join(', '))})</small>`:''}</div><div>${etatPill(l.etat)}</div>
+      <div class="lact">${l.etat==='paye'?`<button class="btn btn-sm btn-ghost" onclick="openDoc('quittance','${b.id}',{mois:'${mk}'})">Quittance</button>`:`<button class="btn btn-sm btn-teal" onclick="quickEncaisser('${b.id}','${mk}')">Encaissé</button><button class="btn btn-sm btn-ghost" onclick="openPaiement('${b.id}')">Autre montant</button>${b.aplTiersPayant&&num(b.aplMontant)>0?`<button class="btn btn-sm btn-ghost" onclick="openPaiement('${b.id}',null,{origine:'caf',montant:${num(b.aplMontant)}})">Aide CAF reçue</button>`:''}`}</div></div>`).join('')}</div>
       ${rows.some(r=>r.l.etat==='paye')?`<div class="btnrow"><button class="btn btn-ghost" onclick="quittancesDuMois('${mk}')">🧾 Préparer toutes les quittances de ${monthLabel(mk)}</button><button class="btn btn-ghost" onclick="avisDuMois('${nextMonthKey(mk)}')">📅 Avis d'échéance de ${monthLabel(nextMonthKey(mk))}</button></div>`:''}`
     : '<div class="card empty"><p>Aucun loyer attendu ce mois-ci.</p></div>'}`;
 }
@@ -521,7 +562,14 @@ function openSauvegarde(mode){
   m.el.querySelector('#svFile').onchange=async(e)=>{
     const f=e.target.files[0]; if(!f) return;
     try{ const p=await readBackupFile(f); const rep=m.el.querySelector('#svReplace').checked;
-      if(rep && !(await confirmBox('Remplacer toutes les données ?','Les données actuelles de cet appareil seront remplacées par celles du fichier.','Remplacer',true))) return;
+      if(rep){
+        /* copie plus ancienne que les données actuelles ? on le dit avant d'écraser (paiements saisis entre-temps) */
+        const ps=(p.state&&p.state.paiements)||[], local=STATE.paiements||[];
+        const derLocal=local.map(x=>x.date).sort().pop()||'', derFich=ps.map(x=>x.date).sort().pop()||'';
+        const plusVieux = (p.exportedAt && STATE.settings.lastBackup && p.exportedAt.slice(0,10) < STATE.settings.lastBackup) || derFich < derLocal || ps.length < local.length;
+        const avert = plusVieux ? `<div class="infobox warn"><b>Cette copie semble plus ancienne que vos données actuelles.</b><br>Copie du ${p.exportedAt?fdate(p.exportedAt.slice(0,10)):'(date inconnue)'} : ${ps.length} paiement(s), dernier le ${derFich?fdate(derFich):'—'}.<br>Cet appareil : ${local.length} paiement(s), dernier le ${derLocal?fdate(derLocal):'—'}.<br>Ce qui a été saisi depuis sera perdu. Préférez la fusion (décochez « Remplacer »).</div>` : '';
+        if(!(await confirmBox('Remplacer toutes les données ?', avert+'Les données actuelles de cet appareil seront remplacées par celles du fichier.','Remplacer',true))) return;
+      }
       const st= rep ? await replaceWithPayload(p) : await mergePayload(p);
       m.close(); toast(rep?'Données remplacées.':`Fusion terminée : ${st.ajouts} ajout(s), ${st.majs} mise(s) à jour.`, 4500);
       if(biensActifs().length>MAX_BIENS) toast('Attention : plus de 6 biens actifs après fusion. Archivez ceux que vous ne louez plus.', 6000);

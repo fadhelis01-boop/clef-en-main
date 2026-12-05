@@ -1,7 +1,7 @@
 /* =====================================================================================
    CORE — utilitaires communs (dates locales, montants, échappement, fenêtres, messages)
    ===================================================================================== */
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 const MAX_BIENS = 6;
 
 function uid(p){ return (p||'id')+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
@@ -47,8 +47,20 @@ function trimestreLabel(t){ if(!t) return '—'; const [y,q]=t.split('-T'); retu
 
 /* ---- Messages et fenêtres ---- */
 function toast(msg, ms){
-  const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=msg;
+  const t=document.createElement('div'); t.className='toast'; t.setAttribute('aria-hidden','true'); t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(), ms||2800);
+  annoncer(msg);
+}
+/* zone d'annonce permanente : les lecteurs d'écran lisent les messages (une zone créée à la volée est souvent ignorée) */
+function annoncer(msg){ let z=document.getElementById('liveRegion'); if(!z){ z=document.createElement('div'); z.id='liveRegion'; z.className='sr-only'; z.setAttribute('aria-live','polite'); z.setAttribute('role','status'); document.body.appendChild(z); } z.textContent=''; setTimeout(()=>{ z.textContent=msg; }, 50); }
+/* erreur de saisie : affichée en haut de la fenêtre ouverte (elle reste visible), annoncée, et le champ fautif est mis en évidence */
+function erreurForm(msg, champ){
+  const bg=MODAL_STACK[MODAL_STACK.length-1]; toast(msg, 5000);
+  if(!bg) return;
+  const body=bg.querySelector('.modal-body'); let e=body.querySelector(':scope > .formerr');
+  if(!e){ e=document.createElement('div'); e.className='formerr'; e.setAttribute('role','alert'); body.prepend(e); }
+  e.textContent=msg; body.scrollTop=0;
+  const f=champ ? bg.querySelector(`[name="${champ}"]`) : null; if(f){ f.classList.add('err'); f.setAttribute('aria-invalid','true'); f.focus(); }
 }
 let MODAL_STACK = [];
 /* openModal({title, body, actions:[{label, cls, onClick(close) → false pour garder ouvert}], wide, onOpen}) */
@@ -60,8 +72,12 @@ function openModal(opt){
     <div class="modal-body">${opt.body||''}</div>
     ${(opt.actions&&opt.actions.length)?`<div class="modal-foot">${opt.actions.map((a,i)=>`<button class="btn ${a.cls||'btn-ghost'}" data-act="${i}">${a.label}</button>`).join('')}</div>`:''}
   </div>`;
-  const close=()=>{ bg.remove(); MODAL_STACK=MODAL_STACK.filter(x=>x!==bg); document.removeEventListener('keydown', onKey); };
-  const onKey=e=>{ if(e.key==='Escape' && MODAL_STACK[MODAL_STACK.length-1]===bg) close(); };
+  const avant=document.activeElement;
+  const close=()=>{ bg.remove(); MODAL_STACK=MODAL_STACK.filter(x=>x!==bg); document.removeEventListener('keydown', onKey); try{ if(avant && document.body.contains(avant) && avant.focus) avant.focus(); }catch(e){} };
+  const onKey=e=>{ if(MODAL_STACK[MODAL_STACK.length-1]!==bg) return;
+    if(e.key==='Escape') close();
+    else if(e.key==='Tab'){ const f=[...bg.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && x.offsetParent!==null); if(!f.length) return;
+      const a=f[0], z=f[f.length-1]; if(e.shiftKey && (document.activeElement===a || !bg.contains(document.activeElement))){ e.preventDefault(); z.focus(); } else if(!e.shiftKey && (document.activeElement===z || !bg.contains(document.activeElement))){ e.preventDefault(); a.focus(); } } };
   document.addEventListener('keydown', onKey);
   bg.querySelector('.closebtn').onclick=close;
   bg.addEventListener('mousedown', e=>{ if(e.target===bg && !opt.sticky) close(); });
@@ -135,7 +151,7 @@ function formValues(root){
 }
 function formCheckRequired(root){
   for(const el of root.querySelectorAll('[required]')){
-    if(!String(el.value||'').trim()){ el.focus(); el.classList.add('err'); toast('Merci de compléter : '+(el.closest('.field')?.querySelector('label')?.textContent||'champ obligatoire').replace('*','').trim()); return false; }
+    if(!String(el.value||'').trim()){ el.classList.add('err'); el.setAttribute('aria-invalid','true'); const msg='Merci de compléter : '+(el.closest('.field')?.querySelector('label')?.textContent||'champ obligatoire').replace('*','').trim(); if(root.closest&&root.closest('.modalbg')||MODAL_STACK.length) erreurForm(msg); else toast(msg); el.focus(); return false; }
   }
   return true;
 }

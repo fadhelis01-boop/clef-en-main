@@ -22,7 +22,7 @@ function etapesLocation(bien){
   const meuble = bail ? estMeuble(bail) : p.choixMeuble==='meuble';
   return [
     {k:'dpe', t:'Faire réaliser le DPE', d:'Un diagnostiqueur certifié mesure la performance énergétique. La classe conditionne le droit de louer (G interdit) et figure obligatoirement dans l\'annonce et le bail.', ok:!!(bien.diagnostics||{}).dpe && !!dpeClasse(bien), act:{l:'Saisir le DPE', fn:()=>openBienForm(bien.id)}},
-    {k:'diags', t:'Commander les autres diagnostics', d:'À annexer au bail : '+diags.filter(x=>x.k!=='dpe').map(x=>x.l+' ('+x.pourquoi+')'+(x.ok?' ✓':'')).join(' ; ')+'. Demandez un devis groupé au même diagnostiqueur.', ok:diagsOk, act:{l:'Saisir les dates', fn:()=>openBienForm(bien.id)}, manuel:'Ma maison n\'a ni gaz ni installation électrique de plus de 15 ans'},
+    {k:'diags', t:'Commander les autres diagnostics', d:'À annexer au bail : '+diags.filter(x=>x.k!=='dpe').map(x=>x.l+' ('+x.pourquoi+')'+(x.ok?' ✓':'')).join(' ; ')+'. Demandez un devis groupé au même diagnostiqueur.', ok:diagsOk, act:{l:'Saisir les dates', fn:()=>openBienForm(bien.id)}, manuel:'Ce logement n\'a ni gaz ni installation électrique de plus de 15 ans'},
     {k:'decence', t:'Vérifier que le logement est décent', d:'Surface, sécurité, chauffage, eau chaude, sanitaires, aération, détecteur de fumée… Un logement non décent ne peut pas être loué.', ok:!!p.decence, guide:'decence', manuel:'C\'est vérifié'},
     {k:'regles', t:'Vérifier les règles de votre commune', d:'Zone tendue (préavis, loyer à la relocation), encadrement des loyers (plafond), permis de louer (autorisation en mairie).', ok: bien.zoneTendue===true||bien.zoneTendue===false, act:{l:'Renseigner', fn:()=>openBienForm(bien.id)}},
     {k:'pno', t:'Assurer le logement (assurance propriétaire non occupant)', d:'Obligatoire en copropriété, vivement conseillée partout : elle vous couvre quand le locataire n\'est pas responsable ou n\'est pas assuré.', ok:!!(bien.pno||{}).assureur || !!p.pno, act:{l:'Indiquer l\'assureur', fn:()=>openBienForm(bien.id)}, manuel:'C\'est fait'},
@@ -46,6 +46,8 @@ function parcoursVisible(bien){
   const bail=bailCourant(bien.id);
   if(!bail) return true;
   if(bail.statut==='brouillon') return true;
+  // bail repris « en cours » dans l'appli : le parcours de première location n'a pas de sens
+  if(bail.suiviDepuis || bail.reprisV1) return false;
   return diffDays(bail.dateDebut||todayISO(), todayISO())<120 && etapesLocation(bien).some(e=>!e.ok && !e.passe);
 }
 let PARCOURS_FN={};

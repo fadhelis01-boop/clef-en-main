@@ -132,8 +132,24 @@ function compteLocatif(bail, untilISO){
   const echues = lignes.filter(l=>l.due<=until);
   const du = r2(echues.reduce((s,l)=>s+l.montant,0));
   const paye = r2(pays.filter(p=>p.date<=until).reduce((s,p)=>s+num(p.montant),0));
-  return { lignes, credits, du, paye, solde: r2(du - paye), avance: r2(credits.reduce((s,c)=>s+c.reste,0)), paiements:pays };
+  const solde=r2(du - paye);
+  // aide au logement versée au bailleur (tiers payant) : la part CAF/MSA pas encore reçue n'est pas une dette du locataire
+  const caf=aideCafAttendue(bail, echues, pays.filter(p=>p.date<=until));
+  return { lignes, credits, du, paye, solde, avance: r2(credits.reduce((s,c)=>s+c.reste,0)), paiements:pays,
+    cafAttendue: caf.attendue, cafRetardMois: caf.retardMois, soldeLocataire: r2(Math.max(0, solde - Math.min(caf.attendue, Math.max(0,solde)))) };
 }
+/* Tiers payant : la CAF/MSA verse l'aide au bailleur, en général début du mois suivant.
+   attendue = parts d'aide des échéances échues pas encore reçues (au plus 2 mois : au-delà, c'est un retard de la CAF à signaler). */
+function aideCafAttendue(bail, echues, pays){
+  const apl=num(bail.aplMontant); if(!bail.aplTiersPayant || !(apl>0)) return {attendue:0, retardMois:0};
+  const depuis=bail.aplDepuis||'';
+  const n=echues.filter(l=>l.kind==='loyer' && l.due>=depuis).length;
+  const recu=pays.filter(p=>p.origine==='caf' && p.date>=depuis).reduce((s,p)=>s+num(p.montant),0);
+  const manque=Math.max(0, r2(n*apl - recu));
+  return {attendue: r2(Math.min(manque, 2*apl)), retardMois: Math.floor((manque+0.005)/apl)};
+}
+/* Montant mensuel net de l'aide (base du seuil d'impayé à signaler à la CAF) */
+function mensuelNetAide(bail){ return r2(totalMensuel(bail) - (bail.aplTiersPayant ? num(bail.aplMontant) : 0)); }
 function etatMois(bail, mk){
   const c=compteLocatif(bail, monthLast(mk) > todayISO() ? todayISO() : monthLast(mk));
   return c.lignes.find(l=>l.kind==='loyer' && l.key===mk) || null;
@@ -395,7 +411,10 @@ function computeAlerts(){
     if(avecProv.length){
       const dcs=decomptesDuBien(bien.id); const lastAu=dcs.length?dcs[0].au:null;
       const attendu = lastAu ? addMonths(lastAu,12) : avecProv.map(b=>b.dateDebut).sort()[0].slice(0,4)+'-12-31';
-      if(addMonths(attendu,3)<=t) alerte(L,2,bien,null,'Décompte des charges à saisir : '+nomBien(bien), `Saisissez les charges réelles de l'exercice ${lastAu?'qui suit le '+fdate(lastAu):'se terminant le '+fdate(attendu)} (décompte annuel du syndic, factures d'eau, TEOM…) : c'est la base de la régularisation des provisions.`, [{l:'Saisir le décompte', fn:()=>openDecompte(bien.id)}]);
+      // tous les exercices en retard d'un coup (le plus ancien d'abord), avec la prescription de 3 ans
+      const retard=[]; for(let e=attendu, g=0; addMonths(e,3)<=t && g<10; e=addMonths(e,12), g++) retard.push(e);
+      if(retard.length>1) alerte(L, addMonths(retard[0], 12*R('prescriptionLoyers')-6)<=t?1:2, bien, null, plural(retard.length,'exercice')+' de charges à régulariser : '+nomBien(bien), `Exercices se terminant le ${retard.map(fdateCourt).join(', ')}. Commencez par le plus ancien : la récupération des charges se prescrit par ${R('prescriptionLoyers')} ans.`, [{l:'Saisir le décompte', fn:()=>openDecompte(bien.id)}]);
+      else if(addMonths(attendu,3)<=t) alerte(L,2,bien,null,'Décompte des charges à saisir : '+nomBien(bien), `Saisissez les charges réelles de l'exercice ${lastAu?'qui suit le '+fdate(lastAu):'se terminant le '+fdate(attendu)} (décompte annuel du syndic, factures d'eau, TEOM…) : c'est la base de la régularisation des provisions.`, [{l:'Saisir le décompte', fn:()=>openDecompte(bien.id)}]);
       dcs.filter(dc=>diffDays(dc.au,t)<365*3).forEach(dc=>bauxDuDecompte(dc).forEach(b=>{
         if(regulFaite(b.id, dc.id)) return; const rc=regulCalc(b,dc);
         alerte(L, rc.tardive?1:2, bien, b, 'Régularisation des charges à envoyer : '+nomsLocataires(b), `Période du ${fdateCourt(dc.du)} au ${fdateCourt(dc.au)} : ${rc.solde>=0?'complément dû par le locataire : '+eur(rc.solde):'trop-perçu à lui rembourser : '+eur(-rc.solde)}${['sortie','termine'].includes(b.statut)?' — ancien locataire, envoi à sa nouvelle adresse':''}${rc.tardive?' — régularisation tardive : le locataire peut demander à payer en 12 mensualités':''}.`, [{l:'Faire la régularisation', fn:()=>openDoc('regularisation_charges', b.id, {decompteId:dc.id})}]);
@@ -411,8 +430,10 @@ function computeAlerts(){
     }
     if(['actif','preavis'].includes(bail.statut)){
       // impayés
-      const imp=moisImpayes(bail); const c=compteLocatif(bail);
-      if(imp.length && c.solde>0.01){
+      const imp=moisImpayes(bail); const c=compteLocatif(bail); const dette=c.soldeLocataire;
+      // tiers payant : aide de la CAF/MSA non reçue depuis plus de 2 mois → à réclamer à la CAF, pas au locataire
+      if(bail.aplTiersPayant && c.cafRetardMois>2) alerte(L,2,bien,bail,'Aide au logement non reçue : '+nom, `Aucun versement de la CAF/MSA enregistré depuis ${c.cafRetardMois} mois (${eur(num(bail.aplMontant))} par mois). Vérifiez votre espace partenaire ou appelez la CAF ; si l'aide a été suspendue, le locataire doit désormais payer la totalité.`, [{l:'Aide reçue', fn:()=>openPaiement(bail.id, null, {origine:'caf', montant:num(bail.aplMontant)})}]);
+      if(imp.length && dette>0.01){
         const plusVieux=imp[0]; const jours=diffDays(plusVieux.due, t);
         if(jours>=3){
           const niv = jours>30 ? 1 : (jours>10 ? 1 : 2);
@@ -422,8 +443,16 @@ function computeAlerts(){
           if(prochaine==='relance') acts.push({l:relances.length?'2e relance':'Relance amiable', fn:()=>openDoc('relance', bail.id, {niveau:relances.length?2:1})});
           if(prochaine==='mise_en_demeure') acts.push({l:'Mise en demeure', fn:()=>openDoc('mise_en_demeure', bail.id)});
           if(prochaine==='commissaire') acts.push({l:'Que faire ensuite ?', fn:()=>openGuide('impayes')});
-          alerte(L, niv, bien, bail, 'Loyer impayé : '+nom, `${eur(c.solde)} dus — échéance la plus ancienne : ${monthLabel(plusVieux.key)} (${jours} jours de retard)${relances.length?' — '+plural(relances.length,'relance')+' envoyée(s)':''}.`, acts);
-          if(bail.aplTiersPayant && imp.length>=2) alerte(L,1,bien,bail,'Signalement CAF obligatoire', `Impayé de ${imp.length} échéances avec aide au logement versée à vous : signalez-le à la CAF/MSA sous ${R('cafSignalement')} mois.`, [{l:'Courrier CAF', fn:()=>openDoc('signalement_caf', bail.id)}]);
+          alerte(L, niv, bien, bail, 'Loyer impayé : '+nom, `${eur(dette)} dus par le locataire${c.cafAttendue>0.01?' (hors '+eur(c.cafAttendue)+' d\'aide CAF/MSA attendue)':''} — échéance la plus ancienne : ${monthLabel(plusVieux.key)} (${jours} jours de retard)${relances.length?' — '+plural(relances.length,'relance')+' envoyée(s)':''}.${(bail.locatairesSortis||[]).filter(s=>s.solidariteJusquau>=plusVieux.due).map(s=>' '+nomPersonne(s)+', colocataire sorti(e), reste solidaire jusqu\'au '+fdate(s.solidariteJusquau)+' : vous pouvez aussi lui réclamer ces sommes.').join('')}`, acts);
+          // impayé « constitué » au sens de la CAF : dette nette de l'aide ≥ 2 mois de loyer et charges nets de l'aide (règle cafSignalement)
+          const seuilCaf=r2(2*mensuelNetAide(bail));
+          if(bail.aplTiersPayant && seuilCaf>0 && dette>=seuilCaf-0.005 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='signalement_caf' && d.createdAt>=plusVieux.due))
+            alerte(L,1,bien,bail,'Signalement CAF obligatoire : '+nom, `Impayé constitué : ${eur(dette)} dus, soit au moins 2 mois de loyer et charges nets de l'aide (${eur(seuilCaf)}). Signalez-le à la CAF/MSA dans les ${R('cafSignalement')} mois, sinon elle peut vous réclamer les aides versées.`, [{l:'Courrier CAF', fn:()=>openDoc('signalement_caf', bail.id)}]);
+          // garanties Visale / assurance loyers impayés : la déclaration dans le délai du contrat conditionne l'indemnisation
+          const visale=(bail.garants||[]).some(g=>g.type==='visale'), gli=!!bien.gli;
+          if((visale||gli) && !(bail.sinistreDeclare && bail.sinistreDeclare>=plusVieux.due))
+            alerte(L,1,bien,bail,(visale?'Déclarer l\'impayé à Visale : ':'Déclarer l\'impayé à l\'assurance loyers impayés : ')+nom, `${eur(dette)} impayés depuis le ${fdate(plusVieux.due)}. La garantie ne joue que si l'impayé est déclaré dans le délai fixé par ${visale?'le contrat de cautionnement Visale (espace bailleur sur visale.fr)':'votre contrat d\'assurance'} : faites-le sans attendre, avec le décompte des sommes dues.`,
+              [...(visale?[{l:'Espace Visale', fn:()=>window.open('https://www.visale.fr/','_blank','noopener')}]:[]), {l:'C\'est déclaré', fn:()=>{ bail.sinistreDeclare=t; upsert('baux', bail); toast('Déclaration notée.'); refresh(); }}]);
           if((bail.garants||[]).some(g=>g.type==='personne') && imp.length>=1 && jours>15 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='info_caution' && d.createdAt>=plusVieux.due))
             alerte(L,2,bien,bail,'Informer la caution', 'La personne qui se porte caution doit être informée du premier incident de paiement.', [{l:'Lettre à la caution', fn:()=>openDoc('info_caution', bail.id)}]);
         }
@@ -434,7 +463,7 @@ function computeAlerts(){
       // révision IRL
       const rv=revisionInfo(bail); const revDoc=revisionEnAttente(bail.id);
       if(revDoc) alerte(L,2,bien,bail,'Lettre de révision du loyer prête : '+nom, `Nouveau loyer ${eur(revDoc.data.nouveau)} au lieu de ${eur(revDoc.data.actuel)} (${revDoc.data.nomIndice||'IRL'} ${trimestreLabel(revDoc.data.prochainTrim)}). Envoyez-la : le loyer sera mis à jour automatiquement dès que vous aurez noté l'envoi.${revDoc.data.enRetard?' Sans rattrapage du passé : ne tardez pas.':''}`, [{l:'Envoyer la lettre', fn:()=>openEnvoi(revDoc.id)},{l:'Ne pas réviser cette année', fn:async()=>{ if(await confirmBox('Renoncer à la révision ?','La lettre préparée sera supprimée. Vous pourrez toujours réviser plus tard dans l\'année (sans rattrapage).','Renoncer')){ bail.revisionIgnoree=revDoc.data.prochainTrim; upsert('baux', bail); softDelete('docs', revDoc.id, 'Lettre de révision'); refresh(); } }}]);
-      else if(rv.possible && !rv.dejaFaite){
+      else if(rv.possible && !rv.dejaFaite && !(bail.statut==='preavis' && bail.fin && bail.fin.date && diffDays(t, bail.fin.date)<=60)){ /* locataire sur le départ : révision sans intérêt */
         const dans=diffDays(t, rv.anniversaire);
         if(rv.enRetard && rv.publie) alerte(L,2,bien,bail,'Révision du loyer possible : '+nom, `Date anniversaire passée (${fdate(rv.dernierAnniv)}). Nouveau loyer possible : ${eur(rv.nouveau)} au lieu de ${eur(rv.actuel)}. Sans rétroactivité : la hausse s'applique à partir de votre demande, et le droit est perdu le ${fdate(rv.limite)}.`, [{l:'Réviser', fn:()=>openDoc('revision_irl', bail.id)}]);
         else if(!rv.enRetard && dans<=30 && rv.publie) alerte(L,3,bien,bail,'Révision annuelle le '+fdate(rv.anniversaire), `${nom} : nouveau loyer possible ${eur(rv.nouveau)} (IRL ${trimestreLabel(rv.prochainTrim)}).`, [{l:'Préparer la lettre', fn:()=>openDoc('revision_irl', bail.id)}]);
@@ -465,9 +494,14 @@ function computeAlerts(){
     if(['11','12'].includes(mo) && STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut))) alerte(L,3,null,null,'CFE des locations meublées (15 décembre)', 'La cotisation foncière des entreprises concerne les loueurs en meublé (exonération possible sous '+eur0(R('cfeExoneration'))+' de recettes).', []);
   }
   if(typeof alertesSupplementaires==='function'){ try{ alertesSupplementaires(L); }catch(e){ console.error(e); } }
-  L.sort((a,b)=>a.niv-b.niv);
-  return L;
+  // points reportés par l'utilisateur (« Plus tard ») : masqués jusqu'à la date choisie ; jamais les urgents
+  const rep=(STATE.settings&&STATE.settings.reportes)||{};
+  L.forEach(x=>x.key=x.titre+'|'+(x.bailId||x.bienId||''));
+  const out=L.filter(x=>x.niv===1 || !(rep[x.key] && rep[x.key]>t));
+  out.sort((a,b)=>a.niv-b.niv);
+  return out;
 }
+function reporterAlerte(key, jours){ STATE.settings.reportes=STATE.settings.reportes||{}; const r=STATE.settings.reportes; const t=todayISO(); for(const k in r) if(r[k]<=t) delete r[k]; r[key]=addDays(t, jours||7); save(); }
 
 /* =====================================================================================
    BILAN ANNUEL — encaissements ventilés loyer / charges, dépenses par ligne fiscale

@@ -70,6 +70,8 @@ function migrateState(st){
   COLLS.forEach(k=>{ if(!Array.isArray(out[k])) out[k]=[]; });
   out.settings = Object.assign(emptyState().settings, st.settings||{});
   out.suppr = out.suppr||{}; out.corbeille = out.corbeille||[];
+  // 2.8.0 : l'aide versée au propriétaire n'est suivie qu'à partir de ce mois pour les baux déjà en tiers payant
+  out.baux.forEach(b=>{ if(b && b.aplTiersPayant && !b.aplDepuis) b.aplDepuis = todayISO().slice(0,7)+'-01'; });
   out.schema = 2;
   return out;
 }
