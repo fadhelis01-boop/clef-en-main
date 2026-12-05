@@ -113,6 +113,8 @@ function habillerMail(x, t, o){
   return {o:objet, c};
 }
 /* Fenêtre « Envoyer » d'un document enregistré */
+const LETTRES_DATABLES=['relance','mise_en_demeure','info_caution','signalement_caf','demande_assurance','troubles_voisinage','manquement','avis_travaux','visites','reponse_travaux','demande_justificatif','mandat_commissaire','constat_edl'];
+function lettreAncienne(doc){ return LETTRES_DATABLES.includes(doc.type) && doc.createdAt && addDays(doc.createdAt, 7)<todayISO() && !(doc.envois||[]).some(e=>['mail','lrar','simple','main','cj'].includes(e.canal)); }
 async function openEnvoi(docId){
   const doc=byId('docs', docId); if(!doc) return;
   try{ actualiserRevision(doc); }catch(e){ console.error(e); }
@@ -133,10 +135,12 @@ async function openEnvoi(docId){
       <button class="sendtile" data-s="poste"><span>📮</span><b>Par courrier</b><small>Simple ou recommandé</small></button>
       <button class="sendtile" data-s="main"><span>✋</span><b>En main propre</b><small>Contre signature</small></button>
     </div>
+    ${lettreAncienne(doc)?`<div class="infobox warn" id="dateBox">Cette lettre est datée du ${fdate(doc.createdAt)} et n'a pas encore été envoyée. Une lettre datée bien avant son envoi affaiblit votre dossier (délais annoncés, montants). <button class="btn btn-sm btn-teal" id="reDate">Mettre la lettre à la date du jour</button><br><span class="small">Vérifiez ensuite le montant : il reste celui saisi à la création.</span></div>`:''}
     <div id="sendPanel"></div>
     ${def.recu&&!x.bail.express?`<div class="card" id="recuBox"><h3>Réception par le locataire</h3>${doc.recuLe?`<p>Reçu le <b>${fdate(doc.recuLe)}</b>.</p>`:`<p class="small">Le délai se compte à partir de la <b>réception</b> : date de signature de l'avis de réception, de la signification par le commissaire de justice ou de la remise en main propre. Le bail ne passe en préavis qu'une fois cette date notée.</p>${formHtml([{n:'recuLe', l:'Reçu par le locataire le', t:'date', v:'', col:2}],'rc')}<div class="btnrow"><button class="btn btn-teal" id="rcSave">Noter la réception</button></div>`}</div>`:''}
     ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}`});
   const panel=m.el.querySelector('#sendPanel');
+  const rd=m.el.querySelector('#reDate'); if(rd) rd.onclick=()=>{ try{ x._ref=doc.ref; doc.html=def.gen(x, doc.data||{}); doc.createdAt=todayISO(); upsert('docs', doc); toast('Lettre remise à la date du jour.'); m.close(); refresh(); openEnvoi(doc.id); }catch(e){ console.error(e); toast('Impossible de régénérer cette lettre.'); } };
   const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox')); if(!v.recuLe){ toast('Indiquez la date de réception.'); return; }
     if(v.recuLe>todayISO()){ toast('La date de réception ne peut pas être dans le futur.'); return; }
     noterReception(doc, v.recuLe); m.close(); refresh(); };

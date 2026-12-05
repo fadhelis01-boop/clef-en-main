@@ -61,7 +61,8 @@ async function openEDL(bailId, sens){
     ${formHtml([{t:'section', l:'Clés et observations'},
       {n:'cles', l:'Clés et moyens d\'accès remis (nombre et type)', t:'text', v:EDL.d.cles},
       sens==='sortie'?{n:'nouvelleAdresse', l:'Nouvelle adresse du locataire', t:'text', v:EDL.d.nouvelleAdresse||''}:null,
-      {n:'observations', l:'Observations générales'+(sens==='sortie'?' / réserves':''), t:'textarea', v:EDL.d.observations}].filter(Boolean),'el2')}
+      {n:'observations', l:'Observations générales'+(sens==='sortie'?' / réserves':''), t:'textarea', v:EDL.d.observations},
+      {n:'contradictoire', l:'Le locataire', t:'select', v:EDL.d.contradictoire||'present', o:[['present','est présent et signe'],['absent','est absent (ne s\'est pas présenté)'],['refus','est présent mais refuse de signer']], h:'S\'il est absent ou refuse de signer, cet état des lieux n\'est pas contradictoire : faites établir un constat par un commissaire de justice (courrier « Constat d\'état des lieux par commissaire de justice »).'}].filter(Boolean),'el2')}
     </form>`,
     actions:[
       {label:'Fermer (garder le brouillon)', onClick:()=>{ edlCollect(m.el); edlSaveDraft(); toast('Brouillon enregistré.'); }},
@@ -133,7 +134,7 @@ function edlRender(root){
 }
 function edlCollect(root){
   if(!EDL) return;
-  const f=formValues(root.querySelector('#edlForm')); ['date','heure','representant','compteurElec','elecNum','compteurGaz','gazNum','compteurEau','compteurEauChaude','chauffageEtat','chaudiereEntretien','cles','nouvelleAdresse','observations'].forEach(k=>{ if(k in f) EDL.d[k]=f[k]; });
+  const f=formValues(root.querySelector('#edlForm')); ['date','heure','representant','compteurElec','elecNum','compteurGaz','gazNum','compteurEau','compteurEauChaude','chauffageEtat','chaudiereEntretien','cles','nouvelleAdresse','observations','contradictoire'].forEach(k=>{ if(k in f) EDL.d[k]=f[k]; });
   root.querySelectorAll('[data-k]').forEach(el=>{
     const p=el.dataset.k.split(':'); const v=el.value;
     if(p[0]==='room' && EDL.d.rooms[+p[1]]) EDL.d.rooms[+p[1]].name=v;

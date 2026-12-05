@@ -131,11 +131,14 @@ function echeancesBail(bail, untilISO){
       const jour = Math.min(num(bail.jourPaiement)||1, 28);
       let due = bail.terme==='echu' ? addMonths(mk+'-'+String(jour).padStart(2,'0'), 1) : mk+'-'+String(jour).padStart(2,'0');
       if(bail.terme!=='echu' && start===bail.dateDebut && mk===monthKey(bail.dateDebut)) due = bail.dateDebut;
-      out.push({key:mk, kind:'loyer', label:'Loyer '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC, charges, montant:r2(loyerHC+charges), due});
+      const jg=bailResilie(bail);
+      if(jg && monthFirst(mk)>jg.resilieLe){ const ind=r2(num(jg.indemnite||(l.loyerHC+l.charges))*prorata);
+        out.push({key:mk, kind:'loyer', indemnite:true, label:'Indemnité d\'occupation '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC:ind, charges:0, montant:ind, due}); }
+      else out.push({key:mk, kind:'loyer', label:'Loyer '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC, charges, montant:r2(loyerHC+charges), due});
     }
     mk = nextMonthKey(mk);
   }
-  (bail.extras||[]).forEach(x=>{ if(x.date<=until) out.push({key:monthKey(x.date), kind:'extra', id:x.id, label:x.libelle, montant:r2(num(x.montant)), loyerHC:0, charges:r2(num(x.montant)), due:x.date}); });
+  (bail.extras||[]).forEach(x=>{ if(x.date<=until) out.push({key:monthKey(x.date), kind:'extra', id:x.id, nature:natureExtra(x), label:x.libelle, montant:r2(num(x.montant)), loyerHC:0, charges:r2(num(x.montant)), due:x.date}); });
   return out.sort((a,b)=>a.due.localeCompare(b.due));
 }
 function paiementsBail(bailId){ return (isXp(bailId)?EXPRESS.paiements:STATE.paiements).filter(p=>p.bailId===bailId).sort((a,b)=>a.date.localeCompare(b.date)); }
@@ -176,9 +179,37 @@ function compteLocatif(bail, untilISO){
   const solde=r2(du - paye);
   // aide au logement versée au bailleur (tiers payant) : la part CAF/MSA pas encore reçue n'est pas une dette du locataire
   const caf=aideCafAttendue(bail, echues, pays.filter(p=>p.date<=until));
+  const soldeLocataire=r2(Math.max(0, solde - Math.min(caf.attendue, Math.max(0,solde))));
+  /* Ventilation pour le juge : part prescrite (échéances de plus de 3 ans, article 7-1), sommes qui ne sont
+     ni loyer ni charges (réparations, autres : hors clause résolutoire, article 24), part visée par la clause */
+  const lim=addMonths(until, -12*R('prescriptionLoyers'));
+  const prescrit=r2(Math.min(soldeLocataire, echues.filter(l=>l.due<lim && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
+  const nonLocatif=r2(Math.min(r2(soldeLocataire-prescrit), echues.filter(l=>l.due>=lim && l.kind==='extra' && l.nature!=='charges' && l.reste>0.005).reduce((s,l)=>s+l.reste,0)));
+  const reclamable=r2(Math.max(0, soldeLocataire-prescrit));
   return { lignes, credits, du, paye, solde, avance: r2(credits.reduce((s,c)=>s+c.reste,0)), paiements:pays,
-    cafAttendue: caf.attendue, cafRetardMois: caf.retardMois, soldeLocataire: r2(Math.max(0, solde - Math.min(caf.attendue, Math.max(0,solde)))) };
+    cafAttendue: caf.attendue, cafRetardMois: caf.retardMois, soldeLocataire, prescrit, nonLocatif, reclamable, detteClause:r2(Math.max(0, reclamable-nonLocatif)), limitePrescription:lim };
 }
+/* Nature d'une somme ajoutée au compte : les anciennes, sans nature, sont classées d'après leur libellé */
+function natureExtra(x){ return x.nature || (/charge|r[ée]gul|provision|ordures|teom|eau|chauffage/i.test(x.libelle||'') ? 'charges' : 'autre'); }
+/* Délai laissé par le commandement de payer : six semaines pour les baux conclus depuis le 29 juillet 2023
+   (loi n° 2023-668) ; deux mois pour les baux antérieurs (Cass. 3e civ., avis, 13 juin 2024, n° 24-70.002) */
+function delaiCommandement(bail){ const d=(bail&&(bail.dateSignature||bail.dateDebut))||todayISO();
+  return R('commandementDelai', d)===6 ? {txt:'six semaines', court:'6 semaines', ancien:false} : {txt:'deux mois', court:'2 mois', ancien:true}; }
+/* Décision du juge : résiliation (indemnité d'occupation ensuite) ou délais de paiement */
+function bailResilie(bail){ const j=bail&&bail.jugement; return j && j.issue==='resiliation' && j.resilieLe ? j : null; }
+function delaisJudiciaires(bail, refISO){ const j=bail&&bail.jugement; if(!j || j.issue!=='delais' || !j.debut) return null;
+  const t=refISO||todayISO(); const n=Math.max(1,num(j.nb)); let k=0; for(let i=0;i<n;i++){ if(addMonths(j.debut,i)<=t) k++; }
+  const attendu=r2(Math.max(0, num(j.dette)-num(j.mensualite)*k)); const c=compteLocatif(bail, t);
+  return {echues:k, nb:n, attendu, reel:c.soldeLocataire, respecte:c.soldeLocataire<=attendu+1, fini:k>=n}; }
+/* Paiement modifié : l'ancienne version est gardée (date, montant), pour un décompte qui résiste à la contestation */
+function journaliserModifPaiement(p, v){
+  if(!p) return; const champs=['date','montant','mode','origine','impute','payePar'];
+  const avant={}; champs.forEach(k=>{ if(v[k]!==undefined && String(v[k]??'')!==String(p[k]??'')) avant[k]=p[k]??''; });
+  if(Object.keys(avant).length) p.historique=(p.historique||[]).concat([{le:new Date().toISOString(), avant}]);
+}
+/* Quittance ou reçu déjà établi pour les mois touchés par un paiement */
+function quittancesTouchees(p){ if(!p) return []; const c=compteLocatif(byId('baux',p.bailId)||{}); const cr=(c.credits||[]).find(x=>x.p&&x.p.id===p.id);
+  const mois=cr?[...new Set(cr.alloc.map(a=>a.l.key))]:[]; return STATE.docs.filter(d=>d.bailId===p.bailId && d.type==='quittance' && d.data && mois.includes(d.data.mois)); }
 /* Tiers payant : la CAF/MSA verse l'aide au bailleur, en général début du mois suivant.
    attendue = parts d'aide des échéances échues pas encore reçues (au plus 2 mois : au-delà, c'est un retard de la CAF à signaler). */
 function aideCafAttendue(bail, echues, pays){
@@ -501,6 +532,10 @@ function computeAlerts(){
           if(prochaine==='mise_en_demeure') acts.push({l:'Mise en demeure', fn:()=>openDoc('mise_en_demeure', bail.id)});
           if(prochaine==='commissaire') acts.push({l:'Que faire ensuite ?', fn:()=>openGuide('impayes')});
           alerte(L, niv, bien, bail, 'Loyer impayé : '+nom, `${eur(dette)} dus par le locataire${c.cafAttendue>0.01?' (hors '+eur(c.cafAttendue)+' d\'aide CAF/MSA attendue)':''} — échéance la plus ancienne : ${monthLabel(plusVieux.key)} (${jours} jours de retard)${relances.length?' — '+plural(relances.length,'relance')+' envoyée(s)':''}.${(bail.locatairesSortis||[]).filter(s=>s.solidariteJusquau>=plusVieux.due).map(s=>' '+nomPersonne(s)+', colocataire sorti(e), reste solidaire jusqu\'au '+fdate(s.solidariteJusquau)+' : vous pouvez aussi lui réclamer ces sommes.').join('')}`, acts);
+          // prescription (article 7-1) : dette ancienne déjà prescrite, ou qui va l'être dans les 3 mois
+          if(c.prescrit>0.01) alerte(L,2,bien,bail,'Dette en partie prescrite : '+nom, `${eur(c.prescrit)} correspondent à des échéances de plus de ${R('prescriptionLoyers')} ans : si le locataire ou la caution invoque la prescription, le juge les écartera. Les courriers ne les réclament plus par défaut.`, [{l:'Que faire ?', fn:()=>openGuide('impayes')}]);
+          const bientot=c.lignes.filter(l=>l.due>=c.limitePrescription && l.due<addMonths(c.limitePrescription,3) && l.reste>0.005 && l.due<=t);
+          if(bientot.length) alerte(L,1,bien,bail,'Dette bientôt prescrite : '+nom, `${monthLabel(bientot[0].key)} sera prescrit le ${fdate(addMonths(bientot[0].due, 12*R('prescriptionLoyers')))}. Seule une action en justice (ou une reconnaissance de dette écrite du locataire, comme un plan d'apurement signé) interrompt la prescription.`, [{l:'Plan d\'apurement', fn:()=>openDoc('echeancier', bail.id)},{l:'Que faire ?', fn:()=>openGuide('impayes')}]);
           // impayé « constitué » au sens de la CAF : dette nette de l'aide ≥ 2 mois de loyer et charges nets de l'aide (règle cafSignalement)
           const seuilCaf=r2(2*mensuelNetAide(bail));
           if(bail.aplTiersPayant && seuilCaf>0 && dette>=seuilCaf-0.005 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='signalement_caf' && d.createdAt>=plusVieux.due))
@@ -517,23 +552,27 @@ function computeAlerts(){
       // quittances non envoyées pour les mois soldés (3 derniers mois)
       const sans=c.lignes.filter(l=>l.kind==='loyer' && l.etat==='paye' && l.key>=prevMonthKey(prevMonthKey(monthKey(t))) && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='quittance' && (d.data||{}).mois===l.key));
       if(sans.length) alerte(L,3,bien,bail,'Quittance à envoyer : '+nom, sans.map(l=>monthLabel(l.key)).join(', ')+' payé — la quittance est due si le locataire la demande (gratuite).', [{l:'Faire la quittance', fn:()=>openDoc('quittance', bail.id, {mois:sans[sans.length-1].key})}]);
+      // décision du juge : résiliation (expulsion) ou délais de paiement
+      const resil=bailResilie(bail), dj=delaisJudiciaires(bail);
+      if(resil) alerte(L,2,bien,bail,'Bail résilié par jugement : '+nom, `Résilié au ${fdate(resil.resilieLe)} (jugement du ${fdate(resil.date)}). Le locataire est occupant sans droit ni titre : il doit une indemnité d'occupation (${eur(resil.indemnite)} par mois), pas un loyer. Expulsion : uniquement par commissaire de justice, après signification du jugement et commandement de quitter les lieux (délai de deux mois, sauf décision contraire du juge), jamais pendant la trêve hivernale (1er novembre – 31 mars).`, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]);
+      if(dj && !dj.respecte) alerte(L,1,bien,bail,'Délais du juge non respectés : '+nom, `Selon l'échéancier fixé par le juge, il devrait rester ${eur(dj.attendu)} à payer ; il reste ${eur(dj.reel)}. Si le jugement le prévoit, la clause résolutoire reprend effet : faites constater le manquement par votre commissaire de justice ou votre avocat.`, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]);
       // révision IRL
       const rv=revisionInfo(bail); const revDoc=revisionEnAttente(bail.id);
-      if(revDoc) alerte(L,2,bien,bail,'Lettre de révision du loyer prête : '+nom, `Nouveau loyer ${eur(revDoc.data.nouveau)} au lieu de ${eur(revDoc.data.actuel)} (${revDoc.data.nomIndice||'IRL'} ${trimestreLabel(revDoc.data.prochainTrim)}). Envoyez-la : le loyer sera mis à jour automatiquement dès que vous aurez noté l'envoi.${revDoc.data.enRetard?' Sans rattrapage du passé : ne tardez pas.':''}`, [{l:'Envoyer la lettre', fn:()=>openEnvoi(revDoc.id)},{l:'Ne pas réviser cette année', fn:async()=>{ if(await confirmBox('Renoncer à la révision ?','La lettre préparée sera supprimée. Vous pourrez toujours réviser plus tard dans l\'année (sans rattrapage).','Renoncer')){ bail.revisionIgnoree=revDoc.data.prochainTrim; upsert('baux', bail); softDelete('docs', revDoc.id, 'Lettre de révision'); refresh(); } }}]);
+      if(resil){} else if(revDoc) alerte(L,2,bien,bail,'Lettre de révision du loyer prête : '+nom, `Nouveau loyer ${eur(revDoc.data.nouveau)} au lieu de ${eur(revDoc.data.actuel)} (${revDoc.data.nomIndice||'IRL'} ${trimestreLabel(revDoc.data.prochainTrim)}). Envoyez-la : le loyer sera mis à jour automatiquement dès que vous aurez noté l'envoi.${revDoc.data.enRetard?' Sans rattrapage du passé : ne tardez pas.':''}`, [{l:'Envoyer la lettre', fn:()=>openEnvoi(revDoc.id)},{l:'Ne pas réviser cette année', fn:async()=>{ if(await confirmBox('Renoncer à la révision ?','La lettre préparée sera supprimée. Vous pourrez toujours réviser plus tard dans l\'année (sans rattrapage).','Renoncer')){ bail.revisionIgnoree=revDoc.data.prochainTrim; upsert('baux', bail); softDelete('docs', revDoc.id, 'Lettre de révision'); refresh(); } }}]);
       else if(rv.possible && !rv.dejaFaite && !(bail.statut==='preavis' && bail.fin && bail.fin.date && diffDays(t, bail.fin.date)<=60)){ /* locataire sur le départ : révision sans intérêt */
         const dans=diffDays(t, rv.anniversaire);
         if(rv.enRetard && rv.publie) alerte(L,2,bien,bail,'Révision du loyer possible : '+nom, `Date anniversaire passée (${fdate(rv.dernierAnniv)}). Nouveau loyer possible : ${eur(rv.nouveau)} au lieu de ${eur(rv.actuel)}. Sans rétroactivité : la hausse s'applique à partir de votre demande, et le droit est perdu le ${fdate(rv.limite)}.`, [{l:'Réviser', fn:()=>openDoc('revision_irl', bail.id)}]);
         else if(!rv.enRetard && dans<=30 && rv.publie) alerte(L,3,bien,bail,'Révision annuelle le '+fdate(rv.anniversaire), `${nom} : nouveau loyer possible ${eur(rv.nouveau)} (IRL ${trimestreLabel(rv.prochainTrim)}).`, [{l:'Préparer la lettre', fn:()=>openDoc('revision_irl', bail.id)}]);
       }
       // assurance du locataire
-      if(!bail.assuranceEcheance || bail.assuranceEcheance<t) alerte(L, bail.assuranceEcheance?2:3, bien, bail, 'Attestation d\'assurance à demander : '+nom, bail.assuranceEcheance?'L\'attestation enregistrée a expiré le '+fdate(bail.assuranceEcheance)+'.':'Aucune attestation enregistrée. Le locataire doit la fournir à l\'entrée puis chaque année.', [{l:'Demander', fn:()=>openDoc('demande_assurance', bail.id)}, {l:'J\'ai l\'attestation', fn:()=>openAssurance(bail.id)}]);
+      if(!resil && (!bail.assuranceEcheance || bail.assuranceEcheance<t)) alerte(L, bail.assuranceEcheance?2:3, bien, bail, 'Attestation d\'assurance à demander : '+nom, bail.assuranceEcheance?'L\'attestation enregistrée a expiré le '+fdate(bail.assuranceEcheance)+'.':'Aucune attestation enregistrée. Le locataire doit la fournir à l\'entrée puis chaque année.', [{l:'Demander', fn:()=>openDoc('demande_assurance', bail.id)}, {l:'J\'ai l\'attestation', fn:()=>openAssurance(bail.id)}]);
       // congé bailleur : fenêtre
       const cg=dateLimiteCongeBailleur(bail); const cge=congeBailleurEnCours(bail);
-      if(cge && bail.statut==='actif'){ const hors=t>cge.limite; alerte(L,hors?1:2,bien,bail, hors?'Congé : réception non notée, délai dépassé':'Congé envoyé : notez sa date de réception', hors?`Le congé préparé le ${fdate(cge.creeLe)} devait être reçu au plus tard le ${fdate(cge.limite)}. S'il l'a été, notez la date de réception ; sinon il est tardif et le bail sera reconduit.`:`${nom} : le délai de préavis court à partir de la réception (avis de réception signé, signification ou remise en main propre). Le bail passera en préavis une fois la date notée.`, cge.docId?[{l:'Noter la réception', fn:()=>openEnvoi(cge.docId)}]:[]); }
+      if(!resil && cge && bail.statut==='actif'){ const hors=t>cge.limite; alerte(L,hors?1:2,bien,bail, hors?'Congé : réception non notée, délai dépassé':'Congé envoyé : notez sa date de réception', hors?`Le congé préparé le ${fdate(cge.creeLe)} devait être reçu au plus tard le ${fdate(cge.limite)}. S'il l'a été, notez la date de réception ; sinon il est tardif et le bail sera reconduit.`:`${nom} : le délai de préavis court à partir de la réception (avis de réception signé, signification ou remise en main propre). Le bail passera en préavis une fois la date notée.`, cge.docId?[{l:'Noter la réception', fn:()=>openEnvoi(cge.docId)}]:[]); }
       if(congeAncien(bail)){ const dc=STATE.docs.filter(d=>d.bailId===bail.id && d.type==='conge_bailleur').sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||'')).pop();
         alerte(L,2,bien,bail,'Congé à vérifier : date de réception', `${nom} : ce congé a été enregistré avant la version 2.10.0, qui mettait le bail en préavis sans vérifier sa réception. Notez la date à laquelle le locataire l'a reçu : s'il l'a reçu trop tard, le bail redevient en cours.`, (dc?[{l:'Noter la réception', fn:()=>openEnvoi(dc.id)}]:[]).concat([{l:'Déjà vérifié', fn:()=>{ bail.fin.receptionVerifiee=true; upsert('baux', bail); refresh(); }}])); }
       if(bail.congeBailleur && bail.congeBailleur.horsDelai && !bail.congeBailleur.vu && bail.statut==='actif') alerte(L,2,bien,bail,'Congé reçu hors délai : '+nom, `Reçu le ${fdate(bail.congeBailleur.recuLe)}, après le ${fdate(bail.congeBailleur.limite)} : le bail est reconduit. Un nouveau congé sera possible pour l'échéance suivante.`, [{l:'Compris', fn:()=>{ bail.congeBailleur.vu=true; upsert('baux', bail); refresh(); }}]);
-      if(cg && bail.statut==='actif' && !cge){ const j=diffDays(t, cg.limite); if(j>=0 && j<=90) alerte(L,3,bien,bail,'Échéance du bail le '+fdate(cg.echeance), `Si vous souhaitez vendre, reprendre le logement ou ne pas renouveler pour motif sérieux, le congé doit être REÇU par le locataire avant le ${fdate(cg.limite)} (${cg.mois} mois). Sinon le bail se renouvelle automatiquement.`, [{l:'Donner congé', fn:()=>openDoc('conge_bailleur', bail.id)}]); }
+      if(!resil && cg && bail.statut==='actif' && !cge){ const j=diffDays(t, cg.limite); if(j>=0 && j<=90) alerte(L,3,bien,bail,'Échéance du bail le '+fdate(cg.echeance), `Si vous souhaitez vendre, reprendre le logement ou ne pas renouveler pour motif sérieux, le congé doit être REÇU par le locataire avant le ${fdate(cg.limite)} (${cg.mois} mois). Sinon le bail se renouvelle automatiquement.`, [{l:'Donner congé', fn:()=>openDoc('conge_bailleur', bail.id)}]); }
       if(!reconductible(bail)){ const fin=echeanceBail(bail); const j=diffDays(t, fin); if(j>=0 && j<=45) alerte(L,2,bien,bail,'Fin du bail le '+fdate(fin), `${TYPES_BAIL[bail.type].l} : il prend fin automatiquement. Organisez l'état des lieux de sortie.`, [{l:'État des lieux de sortie', fn:()=>openEDL(bail.id,'sortie')}]); }
       if(bail.statut==='preavis' && bail.fin && bail.fin.date){ const j=diffDays(t, bail.fin.date); if(j>=0 && j<=30) alerte(L,2,bien,bail,'Départ du locataire le '+fdate(bail.fin.date), nom+' : fixez le rendez-vous d\'état des lieux de sortie et demandez sa nouvelle adresse.', [{l:'État des lieux de sortie', fn:()=>openEDL(bail.id,'sortie')}]); }
     }

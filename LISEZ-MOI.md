@@ -87,6 +87,22 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.11.0 (audit « juge » du 5 décembre 2026)
+
+- **Délai du commandement selon la date du bail** : six semaines pour un bail signé depuis le 29 juillet 2023, deux mois pour un bail plus ancien (avis de la Cour de cassation du 13 juin 2024). Le contrat, la mise en demeure, la saisine du commissaire de justice et le guide indiquent le bon délai.
+- **Dette ventilée** : la part de plus de trois ans (prescrite si elle est invoquée) n'est plus réclamée ; les réparations et autres frais sont présentés à part, hors clause résolutoire. Une somme due se classe maintenant en charges, réparations ou autre. Alertes « Dette en partie prescrite » et « Dette bientôt prescrite ».
+- **Relevé de compte pour le juge** : colonnes loyer, charges, autres sommes, paiements ; échéances prescrites marquées.
+- **Après le jugement** : fiche du bail › « Décision du juge ». Résiliation : le loyer devient une indemnité d'occupation, avec des reçus et non des quittances. Délais de paiement : l'appli suit les mensualités et alerte en cas de retard.
+- **Dossier pour le tribunal** (fiche du bail) : bordereau de pièces numérotées, avec dates d'envoi, numéros de recommandé et dates de réception, suivi du relevé de compte.
+- **État des lieux sans le locataire** : on indique s'il est absent ou refuse de signer ; le document ne se dit plus « contradictoire ». Nouveau courrier « Constat d'état des lieux par commissaire de justice » (article 3-2).
+- **Dépôt de garantie** : pas de retenue pour réparations si la sortie est déclarée conforme, ni sans état des lieux de sortie (sauf constat d'un commissaire de justice).
+- **Paiements** : une modification garde l'ancienne version ; l'appli prévient si le paiement a déjà servi à une quittance.
+- **Congé pour motif légitime** : des faits précis et datés sont exigés ; la lettre cite les mises en demeure déjà envoyées.
+- **Défaut d'assurance** : deuxième étape « mise en demeure », avec assurance souscrite pour le compte du locataire (article 7 g).
+- **Lettre préparée puis oubliée** : si elle a plus de 7 jours et n'est pas envoyée, l'appli propose de la mettre à la date du jour.
+- **Relance** : plus de menace de « frais à votre charge » ; les frais du commissaire de justice sont avancés par le bailleur et le juge décide qui les paie.
+- Guide « Mon locataire ne paie plus » complété : mentions obligatoires du commandement, CCAPEX, préfet six semaines avant l'audience, délais jusqu'à trois ans, petites créances, expulsion.
+
 ## Correctif 2.10.1
 
 - **Congés enregistrés avant la 2.10.0** : la version précédente mettait le bail en préavis dès l'enregistrement du congé. Une alerte « Congé à vérifier » demande maintenant la date de réception. Si le congé a été reçu trop tard, le bail redevient en cours ; sinon le préavis est confirmé. Le bouton « Déjà vérifié » fait disparaître l'alerte.

@@ -129,7 +129,7 @@ const REG_DEFAULT = {
 
     /* ---------------- Impayés ---------------- */
     commandementDelai: { cat:'impayes', types:['tous'], label:'Délai laissé par le commandement de payer avant que la clause résolutoire joue', unit:'semaines',
-      note:'Loi n° 2023-668 du 27 juillet 2023. Le commandement est délivré par un commissaire de justice et doit être dénoncé à la caution sous 15 jours.',
+      note:'La date qui compte est celle de la signature du bail : 6 semaines pour les baux conclus depuis le 29 juillet 2023 (loi n° 2023-668 du 27 juillet 2023), 2 mois pour les baux plus anciens, la loi nouvelle ne s\'appliquant pas aux baux en cours (avis de la Cour de cassation du 13 juin 2024, n° 24-70.002). Le commandement est délivré par un commissaire de justice et dénoncé à la caution sous 15 jours.',
       src:'https://www.service-public.fr/particuliers/vosdroits/F31312', values:[ {du:'1989-07-08', v:8}, {du:'2023-07-29', v:6} ] },
     cafSignalement: { cat:'impayes', types:['tous'], label:'Délai pour signaler un impayé à la CAF/MSA (aide versée au bailleur)', unit:'mois',
       note:'Impayé constitué : au moins 2 mois de loyer et charges nets de l\'aide. À défaut de signalement, la CAF peut réclamer les aides versées.', values:[ {du:'2016-09-01', v:2} ] },
