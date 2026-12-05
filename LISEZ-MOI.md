@@ -87,6 +87,20 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.9.0 (audit « locataire » du 5 décembre 2026)
+
+Le détail des constats est dans `AUDIT-2026-12-05-locataire.md`.
+
+- **Aide au logement versée au propriétaire** : les courriers d'impayé ne réclament plus que la part du locataire, en mentionnant l'aide attendue de la CAF/MSA. Sont concernés la relance, la mise en demeure, l'échéancier, la lettre à la caution, le signalement à la CAF, la saisine du commissaire de justice et la restitution du dépôt. L'avis d'échéance déduit l'aide et indique le reste à charge. Le relevé de compte et l'attestation de paiements à jour distinguent les deux parts. En cas de paiement partiel, le reçu précise que la part du locataire est réglée quand seul manque le versement de la CAF.
+- **Le locataire choisit ce qu'il paie** : le champ « Ce paiement règle » respecte le mois qu'il désigne (article 1342-10 du Code civil). Sans indication, le paiement va aux sommes les plus anciennes, comme avant.
+- **Quittances par e-mail** : l'accord du locataire se note dans l'assistant ou sur la fiche du bail, et figure au contrat. Sans cet accord, l'envoi par e-mail d'une quittance ou d'un avis affiche un avertissement.
+- **Courriels cohérents** : un reçu partiel n'est plus annoncé comme une quittance, et le courriel de l'avis donne le même total que l'avis. Il n'est plus possible de faire un reçu pour un mois sans paiement.
+- **Révision demandée en retard** : la hausse s'applique à la première période de loyer qui suit la réception de la lettre, plus au jour où elle est écrite.
+- **Visites** : le contrat contient désormais la clause de visites (2 heures par jour ouvrable). Les lettres ne s'y réfèrent que si le bail la contient.
+- **Colocation** : le paiement peut être attribué à un colocataire, qui reçoit un reçu de sa part. Un colocataire sorti mais encore solidaire peut recevoir une copie des relances et des mises en demeure.
+- **Données personnelles** : un bouton « Données du locataire » exporte tout ce que l'appli détient sur lui. Une fois les délais de prescription passés, un rappel propose d'effacer les coordonnées d'un ancien locataire.
+- **Autres corrections** : la retenue provisoire pour charges de copropriété est plafonnée à 20 % du dépôt. En tiers payant, la lettre d'accueil indique la part du locataire. En zone tendue, l'accusé de congé n'exige plus de justificatif. La demande d'informations sur les occupants est limitée au conjoint et aux colocataires.
+
 ## Nouveautés 2.8.0 (audit « gestionnaire expérimenté » et « UI/UX » du 5 décembre 2026)
 
 Le détail des constats est dans `AUDIT-2026-12-05-pro-ux.md`.

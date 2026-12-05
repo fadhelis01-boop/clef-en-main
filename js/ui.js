@@ -189,7 +189,7 @@ function tabLocation(a, bien, bail){
         <dt>Garant(s)</dt><dd>${(bail.garants||[]).map(g=>g.type==='visale'?'Visale'+(g.visa?' n° '+esc(g.visa):''):esc(nomPersonne(g)||g.libelle||'—')).join(', ')||'Aucun'}</dd>
         <dt>Assurance du locataire</dt><dd>${bail.assuranceEcheance?(bail.assuranceEcheance<todayISO()?'<span class="neg">Expirée le '+fdate(bail.assuranceEcheance)+'</span>':'Valable jusqu\'au '+fdate(bail.assuranceEcheance)):'<span class="neg">Non fournie</span>'} <button class="linkbtn" onclick="openAssurance('${bail.id}')">mettre à jour</button></dd>
         ${(bail.locatairesSortis||[]).length?`<dt>Colocataire(s) sorti(s)</dt><dd>${bail.locatairesSortis.map(s=>esc(nomPersonne(s))+' — parti le '+fdate(s.sortiLe)+(s.solidariteJusquau>=todayISO()?`<br><small>Reste solidaire des loyers jusqu'au ${fdate(s.solidariteJusquau)}</small>`:'')).join('<br>')}</dd>`:''}
-      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}</div></div>
+      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}<button class="btn btn-ghost btn-sm" onclick="exporterDonneesLocataire('${bail.id}')" title="Droit d'accès du locataire (RGPD)">Données du locataire</button></div></div>
       <div class="card"><h3>L'argent</h3><dl class="dl">
         <dt>Loyer hors charges</dt><dd>${eur(l.loyerHC)}</dd>
         <dt>${bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'}</dt><dd>${eur(l.charges)}</dd>
@@ -294,11 +294,13 @@ function openPaiement(bailId, payId, preset){
     {n:'montant', l:'Montant reçu (€)', t:'number', v:def, req:true, col:2}, {n:'date', l:'Date de réception', t:'date', v:p?p.date:todayISO(), req:true, col:2},
     {n:'mode', l:'Mode', t:'select', v:p?p.mode:(b.modePaiement||'virement'), o:[['virement','Virement'],['prélèvement','Prélèvement'],['chèque','Chèque'],['espèces','Espèces'],['autre','Autre']], col:2},
     {n:'origine', l:'Payé par', t:'select', v:p?p.origine:(preset.origine||'locataire'), o:[['locataire','Le locataire'],['caf','CAF / MSA (aide au logement)'],['garant','La caution'],['visale','Visale'],['autre','Autre']], col:2},
+    ...((b.locataires||[]).length>1?[{n:'payePar', l:'Colocataire qui a payé', t:'select', v:p?(p.payePar||''):'', o:[['','Non précisé (paiement commun)']].concat(b.locataires.map(l=>[nomPersonne(l), nomPersonne(l)])), col:2, h:'Permet de lui remettre un reçu de sa part.'}]:[]),
+    {n:'impute', l:'Ce paiement règle', t:'select', v:p?(p.impute||''):(preset.impute||''), o:[['','Les sommes les plus anciennes (par défaut)']].concat(moisOptions(b).map(([k,l])=>[k,'Le loyer de '+l.toLowerCase()])), col:2, h:'Si le locataire indique le mois qu\'il paie, la loi impose de respecter son choix (article 1342-10 du Code civil).'},
     {n:'note', l:'Note (facultatif)', t:'text', v:p?p.note:''}
     ],'pa'),
     actions:[ ...(p?[{label:'Supprimer', cls:'btn-ghost danger', onClick:async()=>{ if(await confirmBox('Supprimer ce paiement ?','Il ira dans la corbeille (récupérable 30 jours).','Supprimer',true)){ softDelete('paiements', p.id, 'Paiement '+eur(p.montant)); refresh(); } }}]:[]),
       {label:'Annuler'}, {label:'Enregistrer', cls:'btn-teal', onClick:(cl,bg)=>{ if(!formCheckRequired(bg)) return false; const v=formValues(bg); if(!(num(v.montant)>0)){ erreurForm('Indiquez un montant supérieur à 0.', 'montant'); return false; }
-        upsert('paiements', Object.assign(p||{id:uid('pa'), bailId}, {montant:r2(num(v.montant)), date:v.date, mode:v.mode, origine:v.origine, note:v.note})); toast('Paiement enregistré.'); refresh(); }} ]});
+        upsert('paiements', Object.assign(p||{id:uid('pa'), bailId}, {montant:r2(num(v.montant)), date:v.date, mode:v.mode, origine:v.origine, note:v.note, impute:v.impute||'', payePar:v.payePar||''})); toast('Paiement enregistré.'); refresh(); }} ]});
 }
 /* Départ d'un colocataire (article 8-1 de la loi du 6 juillet 1989) : sa solidarité cesse à l'arrivée d'un remplaçant
    inscrit au bail, et au plus tard 6 mois après la date d'effet de son congé. */
@@ -339,7 +341,9 @@ function printReleve(bailId){
   c.paiements.forEach(p=>evts.push({d:p.date, lib:(p.origine==='caf'?'Aide au logement versée par la CAF/MSA':p.origine==='garant'?'Paiement de la caution':p.origine==='visale'?'Indemnisation Visale':'Paiement '+(p.mode||'')), debit:0, credit:num(p.montant)})); evts.sort((a,b)=>a.d.localeCompare(b.d));
   const html=`<div class="docsheet">${papier(x,{nature:'Relevé de compte'})}<h1>Relevé du compte locatif</h1><p class="small">Arrêté au ${fdate(todayISO())}</p>
     <table><tr><th>Date</th><th>Libellé</th><th class="num">Dû</th><th class="num">Payé</th><th class="num">Solde</th></tr>${evts.map(e=>{ cumul=r2(cumul+e.debit-e.credit); return `<tr><td>${fdateCourt(e.d)}</td><td>${esc(e.lib)}</td><td class="num">${e.debit?eur(e.debit):''}</td><td class="num">${e.credit?eur(e.credit):''}</td><td class="num">${eur(cumul)}</td></tr>`; }).join('')}
-    <tr class="tot"><td colspan="4">${c.solde>0?'Reste dû':'Solde'}</td><td class="num">${eur(c.solde)}</td></tr></table></div>`;
+    <tr class="tot"><td colspan="4">${c.solde>0?'Reste dû':'Solde'}</td><td class="num">${eur(c.solde)}</td></tr>${c.cafAttendue>0.01?`
+    <tr><td colspan="4">dont aide au logement attendue de la CAF/MSA (versée directement au bailleur)</td><td class="num">${eur(c.cafAttendue)}</td></tr>
+    <tr class="tot"><td colspan="4">Reste dû par le locataire</td><td class="num">${eur(c.soldeLocataire)}</td></tr>`:''}</table></div>`;
   previewDoc(html, 'Relevé de compte');
 }
 

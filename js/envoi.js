@@ -74,7 +74,7 @@ function journaliserEnvoi(doc, canal, detail){
   doc.envois=doc.envois||[]; doc.envois.push({date:new Date().toISOString(), canal, detail:detail||''});
   // révision du loyer : appliquée dès que la lettre est réellement envoyée ou remise
   if(doc.type==='revision_irl' && doc.data && doc.data.enAttente && !doc.data.applique && ['mail','lrar','simple','main','cj'].includes(canal)){
-    const b=byId('baux', doc.bailId); const effet = doc.data.effet>todayISO() ? doc.data.effet : todayISO();
+    const b=byId('baux', doc.bailId); const t=todayISO(); const effet = (doc.data.effet>=t && !doc.data.enRetard) ? doc.data.effet : [doc.data.effet||t, effetRevisionTardive(t)].sort().pop();
     if(b){ appliquerRevision(b, doc.data, effet); toast('Nouveau loyer de '+eur(doc.data.nouveau)+' appliqué à partir du '+fdate(effet)+'.', 4500); }
   }
   upsert('docs', doc);
@@ -83,7 +83,7 @@ function journaliserEnvoi(doc, canal, detail){
 function actualiserRevision(doc){
   const d=doc.data||{}; if(doc.type!=='revision_irl' || !d.enAttente || d.applique) return;
   const t=todayISO(); if((d.dateLettre||doc.createdAt)>=t) return;
-  if(d.effet<t){ d.effet=t; d.enRetard=true; }
+  if(d.effet<t || d.enRetard){ const e=effetRevisionTardive(t); if(!(d.effet>=e)) d.effet=e; d.enRetard=true; }
   d.dateLettre=t; const x=ctxBail(doc.bailId); if(x){ x._ref=doc.ref; doc.html=DOCS.revision_irl.gen(x,d); upsert('docs', doc); }
 }
 const isMobile = ()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
@@ -113,7 +113,7 @@ async function openEnvoi(docId){
   const def=DOCS[doc.type]||{l:'Document'}; const x=ctxBail(doc.bailId); if(!x) return;
   const mailTpl0 = def.mail ? def.mail(x, doc.data||{}) : {o:def.l, c:`Bonjour,\n\nVous trouverez ci-joint : ${def.l.toLowerCase()}.\n\nBien cordialement,\n${nomBailleur(x.bl)}`};
   const mailTpl = habillerMail(x, mailTpl0, {pj:def.l, ref:doc.ref});
-  const destMail = doc.data && doc.data.destEmail || (x.locs.map(l=>l.email).filter(Boolean).join(','));
+  const destMail = doc.data && doc.data.destEmail || (x.locs.concat(doc.data && doc.data.copieSortis && typeof solidairesSortis==='function' ? solidairesSortis(x.bail) : []).map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
   const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Commissaire de justice'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
   const m=openModal({ title: def.ic+' '+def.l, wide:true, body:`
@@ -141,6 +141,10 @@ async function openEnvoi(docId){
         {n:'objet', l:'Objet', t:'text', v:mailTpl.o}, {n:'corps', l:'Message', t:'textarea', rows:8, v:mailTpl.c}],'ml')}
         <div class="btnrow"><button class="btn btn-teal" id="mlSend">${isMobile()?'Partager avec le PDF':'Ouvrir ma messagerie'}</button>${isMobile()?'<button class="btn btn-ghost" id="mlTxt">Sans pièce jointe</button>':''}</div>
         <p class="hint">${isMobile()?'Choisissez Gmail, Mail, Outlook… dans la liste : le PDF est joint automatiquement.':'Le PDF est téléchargé en même temps : glissez-le dans le message comme pièce jointe.'} Les quittances par e-mail nécessitent l'accord du locataire (article 21).</p>`;
+      if(['quittance','avis_echeance'].includes(doc.type) && !x.bail.express && x.bail.accordDemat!==true){
+        panel.insertAdjacentHTML('afterbegin', `<div class="infobox warn" id="mlAccordBox"><b>Accord du locataire non noté.</b> La loi n'autorise l'envoi de la quittance par e-mail qu'avec l'accord exprès du locataire (article 21 de la loi du 6 juillet 1989). Sans cet accord, remettez-la imprimée ou par courrier.<div class="btnrow"><button class="btn btn-ghost" id="mlAccord">Le locataire a donné son accord écrit</button></div></div>`);
+        panel.querySelector('#mlAccord').onclick=()=>{ const b=byId('baux', x.bail.id); b.accordDemat=true; b.accordDematLe=todayISO(); upsert('baux', b); x.bail.accordDemat=true; panel.querySelector('#mlAccordBox').remove(); toast('Accord noté sur le bail.'); };
+      }
       const send=async(withPdf)=>{
         const v=formValues(panel);
         let ok=false;
@@ -202,8 +206,9 @@ function openDoc(type, bailId, preset){
   openModal({ title:def.ic+' '+def.l, wide:true, body:`<p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))}</p>${mentionsBox()}<form class="docform" onsubmit="return false">${formHtml(fields,'d')}</form>`,
     actions: blocked ? [{label:'Fermer'}] : [
       {label:'Annuler'},
-      {label:'👁️ Aperçu', cls:'btn-ghost', onClick:(c,bg)=>{ x=ctxBail(bailId)||x; const f=bg.querySelector('form'); const d=Object.assign({}, preset, formValues(f)); if(x.bail.express) expressAvantGen(type, x, d, true); if(def.prepare) def.prepare(x,d); previewDoc(def.gen(x,d), def.l); return false; }},
+      {label:'👁️ Aperçu', cls:'btn-ghost', onClick:(c,bg)=>{ x=ctxBail(bailId)||x; const f=bg.querySelector('form'); const d=Object.assign({}, preset, formValues(f)); if(x.bail.express) expressAvantGen(type, x, d, true); if(def.prepare) def.prepare(x,d); if(docInvalide(def,x,d)) return false; previewDoc(def.gen(x,d), def.l); return false; }},
       {label:'Enregistrer et envoyer', cls:'btn-teal', onClick:async(c,bg)=>{ const f=bg.querySelector('form'); if(!formCheckRequired(f)) return false; x=ctxBail(bailId)||x;
+        if(docInvalide(def,x,Object.assign({}, preset, formValues(f)))) return false;
         const manq=mentionsManquantes(type, x).filter(m=>m.obl);
         if(manq.length && !(await confirmBox('Mentions obligatoires manquantes', `<p>Le document laissera en blanc :</p><ul>${manq.map(m=>'<li>'+esc(m.l)+'</li>').join('')}</ul><p>Un document incomplet peut être contesté par le locataire. Vous pouvez annuler, compléter le dossier avec les boutons « compléter », puis revenir.</p>`, 'Créer quand même'))) return false;
         const d=Object.assign({}, preset, formValues(f)); saveDoc(type, x, d); }}
@@ -223,6 +228,8 @@ function saveDoc(type, x, data, openSend){
   if(x.bail.express){ doc.express=true; doc.ficheId=x.bail.ficheId; doc.ficheSnap=expressSnapshot(x.bail.ficheId); }
   try{ x._ref=doc.ref; if(def.prepare) def.prepare(x, data); doc.html = def.gen(x, data); }catch(e){ console.error(e); toast('Erreur lors de la création du document.'); return; }
   upsert('docs', doc);
+  // le contrat généré par l'appli contient la clause de visites : les courriers suivants peuvent s'y référer
+  if(type==='contrat_bail' && !x.bail.express && x.bail.type!=='mobilite'){ const b=byId('baux', x.bail.id); if(b && !b.clauseVisites){ b.clauseVisites=true; upsert('baux', b); } }
   if(def.after && !x.bail.express){ try{ def.after(x, data); }catch(e){ console.error(e); } }
   toast(x.bail.express?'Document enregistré dans « Courriers › Courrier rapide ».':'Document enregistré dans le dossier du bail.');
   refresh();
@@ -250,3 +257,5 @@ function openMailType(bailId, key){
     actions:[{label:'Annuler'},{label:'Copier le texte', onClick:(c,bg)=>{ const v=formValues(bg); navigator.clipboard&&navigator.clipboard.writeText(v.corps).then(()=>toast('Texte copié.')); return false; }},
       {label:'Ouvrir ma messagerie', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg); if(/\[[^\]]+\]/.test(v.corps) && !confirm('Le message contient encore des [crochets] à compléter. Envoyer quand même ?')) return false; location.href='mailto:'+encodeURIComponent(v.to||'')+'?subject='+encodeURIComponent(v.objet)+'&body='+encodeURIComponent(v.corps); }}]});
 }
+/* Contrôle propre à un modèle (def.valid renvoie un message, ou {msg, champ}) : erreur affichée dans la fenêtre */
+function docInvalide(def, x, d){ const e=def.valid ? def.valid(x,d) : null; if(!e) return false; erreurForm(e.msg||e, e.champ); return true; }

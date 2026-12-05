@@ -170,6 +170,29 @@ R_(`STATE.biens.push({id:'bi_r', bailleurId:'bl1', statut:'actif', adresse:'8 ch
   STATE.baux.push({id:'ba_r', bienId:'bi_r', bailleurId:'bl1', statut:'actif', type:'vide', dateDebut:'2023-07-01', jourPaiement:5, terme:'echoir', loyerHC:1250, charges:30, chargesType:'provision', depot:1180, irl:{trimestre:'2023-T1'}, revision:false, historiqueLoyer:[{du:'2023-07-01', loyerHC:1250, charges:30}], locataires:[{nom:'Gamma', prenom:'Paul'}], garants:[], assuranceEcheance:'2027-07-01'});`);
 t('Régularisations : tous les exercices en retard dans une seule alerte', R_("(computeAlerts().find(a=>a.bienId==='bi_r' && /charges/.test(a.titre))||{}).titre"), '3 exercices de charges à régulariser : 8 ch V');
 t('Révision : non proposée à un locataire qui part dans moins de 60 jours', R_("(()=>{ const b=byId('baux','ba_r'); b.revision=true; const f=()=>computeAlerts().some(a=>a.bailId==='ba_r' && /Révision/.test(a.titre)); const avant=f(); b.statut='preavis'; b.fin={date:'2026-11-30', motif:'Congé'}; const apres=f(); b.statut='actif'; delete b.fin; b.revision=false; return [avant, apres]; })()"), [true,false]);
+// 2.9.0 — audit locataire
+t('L1 Courriers impayés : part CAF jamais réclamée au locataire', R_("['relance','mise_en_demeure','echeancier','signalement_caf','mandat_commissaire'].map(k=>DOCS[k].f(ctxBail('ba_c'),{}).find(f=>f.n==='montant').v)"), [2180,2180,2180,2180,2180]);
+t('L1 Relance : aide attendue mentionnée', R_("/, hors 360,00.{1,3}d'aide au logement/.test(DOCS.relance.gen(ctxBail('ba_c'),{niveau:'1',montant:2180,periode:''}))"), true);
+t('L1 Avis d échéance : aide déduite, solde = part du locataire', R_("(a=>[a.apl,a.solde,a.total])(avisCalc(ctxBail('ba_c'),{mois:'2026-11'}))"), [180,2180,3270]);
+t('L1 Restitution : impayés hors aide attendue', R_("DOCS.restitution_depot.f(ctxBail('ba_c'),{}).find(f=>f.n==='impayes').v"), 2180);
+R_(`STATE.baux.push({id:'ba_i', bienId:'bi1', bailleurId:'bl1', statut:'actif', type:'vide', dateDebut:'2026-07-01', jourPaiement:1, terme:'echoir', loyerHC:500, charges:0, chargesType:'forfait', depot:500, irl:{trimestre:'2026-T1'}, revision:false, historiqueLoyer:[{du:'2026-07-01', loyerHC:500, charges:0}], locataires:[{nom:'Iota', prenom:'Léa'}], garants:[]});
+  STATE.paiements.push({id:'pi1', bailId:'ba_i', date:'2026-09-03', montant:500, impute:'2026-09'}, {id:'pi2', bailId:'ba_i', date:'2026-07-10', montant:200});`);
+t('L2 Imputation choisie par le locataire respectée', R_("['2026-07','2026-08','2026-09'].map(k=>etatMois(byId('baux','ba_i'),k).etat)"), ['partiel','impaye','paye']);
+t('L2 Sans choix : dette la plus ancienne', R_("(()=>{ byId('paiements','pi1').impute=''; const r=['2026-07','2026-08','2026-09'].map(k=>etatMois(byId('baux','ba_i'),k).etat); byId('paiements','pi1').impute='2026-09'; return r; })()"), ['paye','partiel','impaye']);
+t('L4 Pas de reçu pour un mois sans paiement', R_("[!!DOCS.quittance.valid(ctxBail('ba_i'),{mois:'2026-08'}), DOCS.quittance.valid(ctxBail('ba_i'),{mois:'2026-09'})]"), [true,null]);
+t('L4 Courriel : reçu ou quittance selon le paiement', R_("[DOCS.quittance.mail(ctxBail('ba_i'),{mois:'2026-07'}).o.slice(0,4), DOCS.quittance.mail(ctxBail('ba_i'),{mois:'2026-09'}).o.slice(0,4)]"), ['Reçu','Quit']);
+t('L4 Courriel d avis : même total que le document', R_("/3 270,00/.test(DOCS.avis_echeance.mail(ctxBail('ba_c'),{mois:'2026-11'}).c.replace(/\\s/g,' '))"), true);
+t('L6 Révision tardive : effet après réception', R_("[effetRevisionTardive('2026-12-05'), effetRevisionTardive('2026-12-29')]"), ['2027-01-01','2027-02-01']);
+t('L9 Retenue copropriété plafonnée à 20 % du dépôt', R_("[!!DOCS.restitution_depot.valid(ctxBail('ba_c'),{copro:500}), DOCS.restitution_depot.valid(ctxBail('ba_c'),{copro:460}), !!DOCS.restitution_depot.valid(ctxBail('ba_i'),{copro:10})]"), [true,null,true]);
+R_("byId('baux','ba_c').locatairesSortis=[{prenom:'Old', nom:'Zed', email:'o@example.com', sortiLe:'2026-09-30', solidariteJusquau:'2027-03-30'}];");
+t('L7 Colocataire sorti solidaire : copie proposée et mentionnée', R_("[champCopieSortis(ctxBail('ba_c')).length, /Copie adressée à Old Zed/.test(DOCS.relance.gen(ctxBail('ba_c'),{niveau:'1',montant:1,periode:'',copieSortis:true}))]"), [1,true]);
+R_("byId('paiements','pi2').payePar='Léa Iota';");
+t('L7 Reçu individuel d un colocataire', R_("/part de Léa Iota/.test(genQuittance(ctxBail('ba_i'),{mois:'2026-07', pour:'Léa Iota'}))"), true);
+t('L11 Lettre d accueil en tiers payant : part du locataire', R_("/votre part est de 1.090,00/.test(DOCS.lettre_bienvenue.gen(ctxBail('ba_c'),{}).replace(/\\s/g,' '))"), true);
+t('L12 Congé en zone tendue : pas de réserve de justificatif', R_("(h=>[/zone tendue\\)/.test(h), /sous réserve/.test(h)])(DOCS.accuse_conge.gen(ctxBail('ba1'),{dateReception:'2026-10-02', reduit:'zone'}))"), [true,false]);
+t('L5 Visites : le bail n est cité que s il contient la clause', R_("[/Comme le prévoit votre bail/.test(DOCS.visites.gen(ctxBail('ba1'),{motif:'vente',creneaux:'x'})), (()=>{ byId('baux','ba1').clauseVisites=true; const r=/Comme le prévoit votre bail/.test(DOCS.visites.gen(ctxBail('ba1'),{motif:'vente',creneaux:'x'})); delete byId('baux','ba1').clauseVisites; return r; })()]"), [false,true]);
+R_(`STATE.baux.push({id:'ba_t', bienId:'bi1', bailleurId:'bl1', statut:'termine', type:'vide', dateDebut:'2020-01-01', fin:{date:'2023-06-30'}, jourPaiement:1, loyerHC:400, charges:0, historiqueLoyer:[{du:'2020-01-01', loyerHC:400, charges:0}], locataires:[{nom:'Ancien', prenom:'Max', email:'max@example.com'}], garants:[]});`);
+t('L10 Ancien locataire : effacement proposé après la prescription, export complet', R_("[computeAlerts().some(a=>a.bailId==='ba_t' && /à effacer/.test(a.titre)), donneesLocataire('ba_t').locataires[0].email]"), [true,'max@example.com']);
 // documents : génération sans erreur
 const types=Object.keys(R_('DOCS')).filter(k=>!['solde','conge'].includes(k));
 let genErr=[];

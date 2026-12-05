@@ -186,7 +186,8 @@ const WIZ_STEPS = [
     {n:'modePaiement', l:'Mode de paiement', t:'select', v:d.modePaiement, o:[['virement','Virement'],['prélèvement','Prélèvement (avec l\'accord du locataire)'],['chèque','Chèque'],['autre','Autre']], col:3},
     {n:'iban', l:'IBAN où verser le loyer', t:'text', v:d.iban},
     {n:'aplTiersPayant', l:'L\'aide au logement (APL/ALS) me sera versée directement par la CAF ou la MSA', t:'check', v:d.aplTiersPayant, h:'Vous devrez alors la déduire du loyer réclamé et signaler tout impayé sous 2 mois.'},
-    {n:'aplMontant', l:'Montant mensuel de l\'aide versée (€)', t:'number', v:d.aplMontant}]},
+    {n:'aplMontant', l:'Montant mensuel de l\'aide versée (€)', t:'number', v:d.aplMontant},
+    {n:'accordDemat', l:'Le locataire accepte de recevoir quittances et avis d\'échéance par e-mail', t:'check', v:d.accordDemat, h:'La loi exige son accord exprès pour la quittance dématérialisée (article 21). Il figurera dans le contrat.'}]},
   {k:'dates', t:'Dates', fields:d=>{ const ex=d.existant==='existant';
     return [{n:'dateDebut', l:ex?'Date de début du bail (date d\'effet figurant au contrat)':'Date d\'entrée dans les lieux (prise d\'effet)', t:'date', v:d.dateDebut, req:true, col:2},
       {n:'dateSignature', l:'Date de signature', t:'date', v:d.dateSignature, col:2}, {n:'lieuSignature', l:'Lieu de signature', t:'text', v:d.lieuSignature, col:2},
@@ -218,7 +219,7 @@ function wizBuildBail(){
     loyerHC:loyer, charges:ch, chargesType: type==='mobilite'?'forfait':d.chargesType, complementLoyer:d.complementLoyer, complementMotif:d.complementMotif, depot: type==='mobilite'?0:num(d.depot),
     dernierLoyer:d.dernierLoyer, dernierLoyerDate:d.dernierLoyerDate, derniereRevisionPrec:d.derniereRevisionPrec, justifHausse:d.justifHausse,
     irl:{trimestre:d.irlTrim, valeur:irlValeur(d.irlTrim, irlZoneCp(bien.cp)), zone:irlZoneCp(bien.cp)}, revision: type==='mobilite'?false:!!d.revision, derniereRevision: ex?d.derniereRevision:'',
-    aplTiersPayant:!!d.aplTiersPayant, aplMontant:d.aplMontant, travauxDepuis:d.travauxDepuis, usageMixte:!!d.usageMixte, conditionsParticulieres:d.conditionsParticulieres,
+    aplTiersPayant:!!d.aplTiersPayant, aplMontant:d.aplMontant, accordDemat:!!d.accordDemat, travauxDepuis:d.travauxDepuis, usageMixte:!!d.usageMixte, conditionsParticulieres:d.conditionsParticulieres,
     suiviDepuis: ex? d.suiviDepuis : '', historiqueLoyer:[{du:debutHist, loyerHC:loyer, charges:ch, motif:ex?'Loyer en vigueur à la reprise':'Loyer initial'}],
     extras: ex && num(d.soldeInitial) ? [{id:uid('ex'), date:d.suiviDepuis||todayISO(), libelle:num(d.soldeInitial)>0?'Arriéré repris':'Avance reprise', montant:num(d.soldeInitial)}] : [],
     createdAt:todayISO() };
@@ -314,6 +315,7 @@ function editBail(bailId){
     ...(irlManquant?[{t:'section', l:'Indice de référence (IRL)'}, {n:'irlTrim', l:'Trimestre de référence inscrit au bail', t:'select', v:'', o:[['','— choisir —']].concat(Object.keys(REG.params.irl.serie).sort().reverse().slice(0,16).map(k=>[k, trimestreLabel(k)])), col:2, h:'Celui qui figure dans le contrat signé.'}]:[]),
     {t:'section', l:'Paiement'}, {n:'jourPaiement', l:'Jour de paiement', t:'number', v:b.jourPaiement, col:3}, {n:'modePaiement', l:'Mode', t:'text', v:b.modePaiement, col:3}, {n:'iban', l:'IBAN', t:'text', v:b.iban, col:3},
     {n:'aplTiersPayant', l:'Aide au logement versée directement au bailleur', t:'check', v:b.aplTiersPayant}, {n:'aplMontant', l:'Montant de l\'aide (€)', t:'number', v:b.aplMontant, col:2}, {n:'numAllocataire', l:'N° allocataire', t:'text', v:b.numAllocataire, col:2},
+    {n:'accordDemat', l:'Le locataire a accepté par écrit de recevoir ses quittances par e-mail', t:'check', v:b.accordDemat},
     {t:'section', l:'Autres informations'}, {n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature, col:2}, {n:'lieuSignature', l:'Lieu', t:'text', v:b.lieuSignature, col:2},
     {n:'dateRevisionBase', l:'Date de révision annuelle (si différente de la date d\'effet)', t:'date', v:b.dateRevisionBase, col:2}, {n:'revision', l:'Révision IRL prévue au bail', t:'check', v:b.revision!==false}, {n:'revisionAuto', l:'Préparer automatiquement la lettre de révision chaque année (le loyer change seulement quand vous notez l\'envoi)', t:'check', v:b.revisionAuto!==false},
     {n:'conditionsParticulieres', l:'Conditions particulières', t:'textarea', v:b.conditionsParticulieres},
@@ -323,7 +325,7 @@ function editBail(bailId){
       cautions.forEach((g,i)=>['civilite','prenom','nom','adresse','email'].forEach(k=>g[k]=v[`g${i}_${k}`]));
       if(b.fin) b.fin.adresseNouvelle=v.adresseNouvelle;
       if(irlManquant && v.irlTrim){ const z=irlZoneCp((byId('biens',b.bienId)||{}).cp); b.irl={trimestre:v.irlTrim, valeur:irlValeur(v.irlTrim, z), zone:z}; }
-      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto; if(b.aplTiersPayant && !aplAvant) b.aplDepuis=monthFirst(monthKey(todayISO())); if(!b.aplTiersPayant) delete b.aplDepuis;
+      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','accordDemat','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto; if(b.aplTiersPayant && !aplAvant) b.aplDepuis=monthFirst(monthKey(todayISO())); if(!b.aplTiersPayant) delete b.aplDepuis;
       if(b.statut==='brouillon'){ /* le brouillon peut encore tout changer : relancer l'assistant */ }
       upsert('baux',b); toast('Bail mis à jour.'); refresh(); }}]});
 }

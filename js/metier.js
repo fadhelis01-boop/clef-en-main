@@ -113,9 +113,15 @@ function compteLocatif(bail, untilISO){
     .concat(lignes.filter(l=>l.montant<0).map(l=>({date:l.due, montant:-l.montant, avoir:true, alloc:[]})))
     .sort((a,b)=>a.date.localeCompare(b.date));
   const dettes = lignes.filter(l=>l.montant>0);
+  // article 1342-10 du Code civil : le locataire peut désigner l'échéance qu'il entend payer ; à défaut, la plus ancienne
+  const derniereCle=lignes.reduce((m,l)=>l.key>m?l.key:m,'');
+  credits.forEach(cr=>{ cr.rest0=cr.montant; const k=cr.p&&cr.p.impute; if(!k) return;
+    if(k>derniereCle){ cr.rest0=0; return; } // réservé à une échéance au-delà de la période calculée
+    dettes.filter(l=>l.kind==='loyer' && l.key===k).forEach(l=>{ const need=r2(l.montant-l.paye); if(need<=0.0001 || cr.rest0<=0.0001) return;
+      const a=r2(Math.min(need,cr.rest0)); l.paye=r2(l.paye+a); cr.rest0=r2(cr.rest0-a); cr.alloc.push({l,a}); l.payeLe=cr.date; l.mode=cr.p.mode; }); });
   let i=0;
   for(const cr of credits){
-    let rest=cr.montant;
+    let rest=cr.rest0;
     while(rest>0.0001 && i<dettes.length){
       const l=dettes[i]; const need=r2(l.montant-l.paye);
       if(need<=0.0001){ i++; continue; }
@@ -330,6 +336,22 @@ function ouvrirPrerequis(fix, bail){
    ===================================================================================== */
 /* ---- Révision automatique : la lettre est préparée seule à la date anniversaire (dès que l'indice
    est publié) ; le nouveau loyer s'applique quand l'envoi ou la remise de la lettre est noté. ---- */
+/* Révision demandée après la date anniversaire : elle vaut à compter de la réception de la demande (article 17-1),
+   donc pour la première période de loyer qui commence après (réception estimée 3 jours après l'envoi). */
+function effetRevisionTardive(dateEnvoi){ return monthFirst(nextMonthKey(monthKey(addDays(dateEnvoi||todayISO(), 3)))); }
+/* Droit d'accès (RGPD) : tout ce que l'appli détient sur le ou les locataires d'un bail, en un fichier */
+function donneesLocataire(bailId){ const b=byId('baux',bailId); if(!b) return null; const bien=byId('biens',b.bienId)||{};
+  return {exportLe:todayISO(), logement:adresseBien(bien), bail:{type:b.type, debut:b.dateDebut, fin:(b.fin||{}).date||null, loyerHC:b.loyerHC, charges:b.charges, depot:b.depot},
+    locataires:b.locataires||[], colocatairesSortis:b.locatairesSortis||[], garants:b.garants||[], adresseNouvelle:(b.fin||{}).adresseNouvelle||null,
+    paiements:paiementsBail(b.id).map(p=>({date:p.date, montant:p.montant, mode:p.mode||'', origine:p.origine||'locataire', payePar:p.payePar||''})),
+    documents:(STATE.docs||[]).filter(d=>d.bailId===b.id).map(d=>({type:(DOCS[d.type]||{l:d.type}).l, cree:d.createdAt, ref:d.ref, envois:(d.envois||[]).map(e=>e.date.slice(0,10)+' '+e.canal)}))}; }
+function exporterDonneesLocataire(bailId){ const d=donneesLocataire(bailId); if(!d) return; const b=byId('baux',bailId);
+  const bl=new Blob([JSON.stringify(d,null,2)], {type:'application/json'}); downloadBlob(bl, 'donnees-locataire-'+String(((b.locataires||[])[0]||{}).nom||'bail').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json'); toast('Fichier des données du locataire téléchargé.'); }
+async function effacerCoordonnees(bailId){ const b=byId('baux',bailId); if(!b) return;
+  if(!(await confirmBox('Effacer les coordonnées ?', `<p>Les e-mails, téléphones, dates de naissance et adresses de ${esc(nomsLocataires(b))} et de ses garants seront effacés de cet appareil. Les noms et les montants restent (comptabilité).</p><p>Vos anciennes copies de sauvegarde ne sont pas modifiées.</p>`, 'Effacer', true))) return;
+  const net=p=>{ ['email','tel','telephone','naissance','dateNaissance','lieuNaissance','adresse','cp','ville','adressePrecedente'].forEach(k=>{ if(p && k in p) delete p[k]; }); };
+  (b.locataires||[]).forEach(net); (b.locatairesSortis||[]).forEach(net); (b.garants||[]).forEach(net); if(b.fin) delete b.fin.adresseNouvelle;
+  b.donneesEffacees=todayISO(); upsert('baux', b); toast('Coordonnées effacées.'); if(typeof refresh==='function') refresh(); }
 function appliquerRevision(bail, d, effet){
   if(d.applique) return;
   bail.historiqueLoyer=bail.historiqueLoyer||[];
@@ -345,7 +367,7 @@ function preparerRevisionsAuto(){
     const rv=revisionInfo(b); if(!rv.possible || !rv.publie || rv.dejaFaite || !(rv.nouveau>rv.actuel) || b.revisionIgnoree===rv.prochainTrim) return;
     if(!rv.enRetard && diffDays(todayISO(), rv.anniversaire)>30) return;
     if(STATE.docs.some(d=>d.bailId===b.id && d.type==='revision_irl' && d.createdAt>=rv.dernierAnniv)) return;
-    const x=ctxBail(b.id); const data={nouveau:rv.nouveau, effet: rv.enRetard?todayISO():rv.anniversaire, forfaitNouveau:rv.forfaitNouveau||'', quand:'envoi', envoi:'lrar', auto:true};
+    const x=ctxBail(b.id); const data={nouveau:rv.nouveau, effet: rv.enRetard?effetRevisionTardive(todayISO()):rv.anniversaire, forfaitNouveau:rv.forfaitNouveau||'', quand:'envoi', envoi:'lrar', auto:true};
     DOCS.revision_irl.prepare(x,data); data.dateLettre=todayISO();
     const doc={id:uid('doc'), type:'revision_irl', bailId:b.id, bienId:b.bienId, ref:('REV-'+Date.now().toString(36)+n).toUpperCase(), createdAt:todayISO(), data, envois:[]};
     x._ref=doc.ref; doc.html=DOCS.revision_irl.gen(x,data); data.enAttente=true; upsert('docs', doc); n++;
@@ -493,6 +515,10 @@ function computeAlerts(){
     if(['09','10'].includes(mo)) alerte(L,3,null,null,'Taxe foncière (mi-octobre)', 'Pensez à l\'enregistrer dans les dépenses du bien : la part « ordures ménagères » (TEOM) se récupère sur le locataire.', [{l:'Ajouter une dépense', fn:()=>openDepense()}]);
     if(['11','12'].includes(mo) && STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut))) alerte(L,3,null,null,'CFE des locations meublées (15 décembre)', 'La cotisation foncière des entreprises concerne les loueurs en meublé (exonération possible sous '+eur0(R('cfeExoneration'))+' de recettes).', []);
   }
+  // données personnelles d'un ancien locataire : à effacer une fois passés les délais de prescription (promesse du contrat)
+  STATE.baux.filter(b=>b.statut==='termine' && !b.donneesEffacees).forEach(b=>{ const fin=(b.fin&&(b.fin.remiseCles||b.fin.date||b.fin.clotureLe))||''; if(!fin) return;
+    const lim=addMonths(fin, 12*R('prescriptionLoyers')); if(lim>t) return; const bien=byId('biens', b.bienId);
+    alerte(L,3,bien,b,'Données de l\'ancien locataire à effacer : '+nomsLocataires(b), `Bail terminé le ${fdate(fin)}. Les délais de prescription sont passés : effacez ses coordonnées (e-mail, téléphone, adresses), comme le prévoit le contrat. Son nom et les montants restent dans vos comptes (pièces comptables : 6 ans).`, [{l:'Exporter ses données', fn:()=>exporterDonneesLocataire(b.id)}, {l:'Effacer ses coordonnées', fn:()=>effacerCoordonnees(b.id)}]); });
   if(typeof alertesSupplementaires==='function'){ try{ alertesSupplementaires(L); }catch(e){ console.error(e); } }
   // points reportés par l'utilisateur (« Plus tard ») : masqués jusqu'à la date choisie ; jamais les urgents
   const rep=(STATE.settings&&STATE.settings.reportes)||{};
