@@ -87,6 +87,22 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.10.0 (audit « notaire » du 5 décembre 2026)
+
+Le détail des constats est dans `AUDIT-2026-12-05-notaire.md`.
+
+- **Congé du bailleur, délais** : une fois la date limite passée, l'appli propose le congé pour l'échéance suivante au lieu d'un congé tardif. La date limite suit la notice officielle : un terme au 30 juin impose un congé reçu au plus tard le 31 décembre.
+- **Congé reçu** : le bail ne passe en préavis qu'une fois notée la date de réception par le locataire, dans la fenêtre « Envoyer » du congé. Un congé reçu trop tard est signalé, et le bail reste en cours.
+- **Notice officielle de 2017** : son texte intégral est imprimé en annexe des congés pour vendre et pour reprise en location vide.
+- **Logement acheté déjà loué** : avec la date d'acquisition (fiche du logement, rubrique « Propriété »), l'appli applique les délais de 3 ans (vente) et de 2 ans (reprise).
+- **Qui signe** : chaque indivisaire signe. Pour vendre, l'autre époux signe aussi si le bien est commun, et le nu-propriétaire si le logement est en usufruit. Une société non familiale ne peut pas donner congé pour reprise.
+- **Conjoint ou partenaire de PACS du locataire** : s'il est connu (Modifier le bail), il reçoit son propre exemplaire du congé et de la mise en demeure.
+- **Changement de propriétaire** (vente, donation, succession) : depuis la fiche du logement, l'appli prépare la lettre au locataire, arrête son compte et rattache le bail au nouveau propriétaire.
+- **Décès du locataire** : un courrier dédié couvre le transfert du bail à un proche, la poursuite avec l'autre titulaire, ou la fin du bail avec le dépôt rendu à la succession.
+- **Dossier pour le notaire** (fiche du logement) et **état locatif** enrichi, une feuille par propriétaire : dernière révision, garanties, part de la CAF, congés et procédures.
+- **Location meublée au réel** : un avertissement rappelle que, depuis le 15 février 2025, les amortissements sont réintégrés dans la plus-value de vente.
+- **Usufruit** : il est mentionné dans le bail. Le guide des impayés explique aussi ce qu'apporte un bail notarié.
+
 ## Nouveautés 2.9.0 (audit « locataire » du 5 décembre 2026)
 
 Le détail des constats est dans `AUDIT-2026-12-05-locataire.md`.

@@ -79,6 +79,12 @@ function journaliserEnvoi(doc, canal, detail){
   }
   upsert('docs', doc);
 }
+/* Date de réception d'un acte dont le délai court à réception (congé du bailleur) */
+function noterReception(doc, date){
+  const def=DOCS[doc.type]; const x=ctxBail(doc.bailId); if(!def||!def.recu||!x) return null;
+  doc.recuLe=date; doc.envois=doc.envois||[]; doc.envois.push({date:new Date().toISOString(), canal:'recu', detail:'reçu par le locataire le '+fdateCourt(date)}); upsert('docs', doc);
+  const r=def.recu(x, doc, date)||{}; if(r.msg) toast(r.msg, r.ok?4500:9000); return r;
+}
 /* une lettre de révision préparée à l'avance est remise à la date du jour avant l'envoi (pas d'effet rétroactif) */
 function actualiserRevision(doc){
   const d=doc.data||{}; if(doc.type!=='revision_irl' || !d.enAttente || d.applique) return;
@@ -115,7 +121,7 @@ async function openEnvoi(docId){
   const mailTpl = habillerMail(x, mailTpl0, {pj:def.l, ref:doc.ref});
   const destMail = doc.data && doc.data.destEmail || (x.locs.concat(doc.data && doc.data.copieSortis && typeof solidairesSortis==='function' ? solidairesSortis(x.bail) : []).map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
-  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Commissaire de justice'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
+  const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(e.date.slice(0,10))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Commissaire de justice',recu:'Réception'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
   const m=openModal({ title: def.ic+' '+def.l, wide:true, body:`
     <p class="muted">${esc(nomsLocataires(x.bail))} — ${esc(nomBien(x.bien))} · créé le ${fdate(doc.createdAt)}${doc.ref?' · réf. '+esc(doc.ref):''}</p>
     ${conseil==='lrar'?`<div class="infobox warn">Pour ce document, <b>la lettre recommandée avec accusé de réception</b> (ou la remise en main propre contre signature) est conseillée : elle prouve la date de réception. L'e-mail seul ne suffit pas en cas de litige.</div>`:''}
@@ -128,8 +134,12 @@ async function openEnvoi(docId){
       <button class="sendtile" data-s="main"><span>✋</span><b>En main propre</b><small>Contre signature</small></button>
     </div>
     <div id="sendPanel"></div>
+    ${def.recu&&!x.bail.express?`<div class="card" id="recuBox"><h3>Réception par le locataire</h3>${doc.recuLe?`<p>Reçu le <b>${fdate(doc.recuLe)}</b>.</p>`:`<p class="small">Le délai se compte à partir de la <b>réception</b> : date de signature de l'avis de réception, de la signification par le commissaire de justice ou de la remise en main propre. Le bail ne passe en préavis qu'une fois cette date notée.</p>${formHtml([{n:'recuLe', l:'Reçu par le locataire le', t:'date', v:'', col:2}],'rc')}<div class="btnrow"><button class="btn btn-teal" id="rcSave">Noter la réception</button></div>`}</div>`:''}
     ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}`});
   const panel=m.el.querySelector('#sendPanel');
+  const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox')); if(!v.recuLe){ toast('Indiquez la date de réception.'); return; }
+    if(v.recuLe>todayISO()){ toast('La date de réception ne peut pas être dans le futur.'); return; }
+    noterReception(doc, v.recuLe); m.close(); refresh(); };
   m.el.querySelectorAll('.sendtile').forEach(b=>b.onclick=async()=>{
     const s=b.dataset.s; const html=await renderDocHtml(doc);
     if(s==='view'){ return previewDoc(html, def.l); }
@@ -180,7 +190,7 @@ async function openEnvoi(docId){
       panel.innerHTML = `<h3 class="fsect">Remise en main propre</h3><p>Imprimez <b>deux exemplaires</b> : le destinataire signe et date le vôtre (« reçu le … »). C'est une preuve aussi valable que le recommandé pour un congé ou un état des lieux.</p>
         ${formHtml([{n:'date', l:'Date de remise', t:'date', v:todayISO()}],'mp')}<div class="btnrow"><button class="btn btn-ghost" id="mpPrint">🖨️ Imprimer</button><button class="btn btn-teal" id="mpSave">Noter la remise</button></div>`;
       panel.querySelector('#mpPrint').onclick=()=>printHtml(html);
-      panel.querySelector('#mpSave').onclick=()=>{ const v=formValues(panel); journaliserEnvoi(doc,'main', 'le '+fdateCourt(v.date)); toast('Remise enregistrée.'); m.close(); refresh(); };
+      panel.querySelector('#mpSave').onclick=()=>{ const v=formValues(panel); journaliserEnvoi(doc,'main', 'le '+fdateCourt(v.date)); if(def.recu && !doc.recuLe && v.date) noterReception(doc, v.date); else toast('Remise enregistrée.'); m.close(); refresh(); };
     }
   });
 }
@@ -230,7 +240,7 @@ function saveDoc(type, x, data, openSend){
   upsert('docs', doc);
   // le contrat généré par l'appli contient la clause de visites : les courriers suivants peuvent s'y référer
   if(type==='contrat_bail' && !x.bail.express && x.bail.type!=='mobilite'){ const b=byId('baux', x.bail.id); if(b && !b.clauseVisites){ b.clauseVisites=true; upsert('baux', b); } }
-  if(def.after && !x.bail.express){ try{ def.after(x, data); }catch(e){ console.error(e); } }
+  if(def.after && !x.bail.express){ try{ def.after(x, data, doc); }catch(e){ console.error(e); } }
   toast(x.bail.express?'Document enregistré dans « Courriers › Courrier rapide ».':'Document enregistré dans le dossier du bail.');
   refresh();
   openEnvoi(doc.id);

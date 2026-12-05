@@ -170,7 +170,7 @@ function tabLocation(a, bien, bail){
       <div class="card"><h3>Le logement est-il décent ?</h3><p class="small">Avant toute location (décret n° 2002-120), vérifiez :</p><ul class="checks">${DECENCE.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>
       <div class="card"><h3>Trouver un locataire</h3><div class="btnrow"><button class="btn btn-teal btn-sm" onclick="openAnnonce('${bien.id}')">📣 Rédiger l'annonce (mentions obligatoires)</button></div><p>Pièces que vous pouvez demander au candidat (et aucune autre) :</p><ul>${REG.piecesCandidat.map(p=>'<li>'+esc(p)+'</li>').join('')}</ul>
       <details><summary>Pièces interdites (amende jusqu'à 3 000 €)</summary><ul>${REG.piecesInterdites.map(p=>'<li>'+esc(p)+'</li>').join('')}</ul></details>
-      <p class="hint">La sélection ne doit reposer sur aucun critère discriminatoire (origine, sexe, situation de famille, état de santé…). Pensez à la garantie Visale (gratuite, Action Logement) ou à la caution.</p></div>`;
+      <p class="hint">La sélection ne doit reposer sur aucun critère discriminatoire (origine, sexe, situation de famille, état de santé…). Pensez à la garantie Visale (gratuite, Action Logement) ou à la caution. Le bail ou l'acte de caution peut aussi être signé chez un notaire : il devient un titre exécutoire (saisie des sommes dues sans jugement), moyennant les émoluments du notaire (tarif réglementé).</p></div>`;
     return;
   }
   const x=ctxBail(bail.id); const c=compteLocatif(bail); const rv=revisionInfo(bail); const ech=echeanceBail(bail); const cg=dateLimiteCongeBailleur(bail);
@@ -184,7 +184,7 @@ function tabLocation(a, bien, bail){
         <dt>Locataire(s)</dt><dd>${x.locs.map(lo=>esc(nomPersonne(lo))+(lo.tel?' · '+esc(lo.tel):'')+(lo.email?` · <a href="mailto:${esc(lo.email)}">${esc(lo.email)}</a>`:'')).join('<br>')}</dd>
         <dt>Type</dt><dd>${TYPES_BAIL[bail.type].l}</dd>
         <dt>Début</dt><dd>${fdate(bail.dateDebut)}</dd>
-        <dt>${bail.statut==='sortie'?'Fin du bail':reconductible(bail)?'Prochaine échéance':'Fin du bail'}</dt><dd>${fdate(bail.statut==='sortie'&&bail.fin?bail.fin.date:ech)}${cg&&bail.statut==='actif'?`<br><small>Congé du bailleur possible jusqu'au ${fdate(cg.limite)}</small>`:''}</dd>
+        <dt>${bail.statut==='sortie'?'Fin du bail':reconductible(bail)?'Prochaine échéance':'Fin du bail'}</dt><dd>${fdate(bail.statut==='sortie'&&bail.fin?bail.fin.date:ech)}${cg&&bail.statut==='actif'?(congeBailleurEnCours(bail)?`<br><small><b>Congé du bailleur préparé</b> : notez sa date de réception (fenêtre « Envoyer » du congé).</small>`:cg.decale?`<br><small>Délai de congé dépassé pour cette échéance : prochain congé possible pour le ${fdate(cg.echeance)}, à faire recevoir au plus tard le ${fdate(cg.limite)}.</small>`:`<br><small>Congé du bailleur : à faire recevoir au plus tard le ${fdate(cg.limite)}</small>`):''}</dd>
         ${bail.statut==='preavis'?`<dt>Départ prévu</dt><dd><b>${fdate(bail.fin.date)}</b> (${esc(bail.fin.motif||'')})</dd>`:''}
         <dt>Garant(s)</dt><dd>${(bail.garants||[]).map(g=>g.type==='visale'?'Visale'+(g.visa?' n° '+esc(g.visa):''):esc(nomPersonne(g)||g.libelle||'—')).join(', ')||'Aucun'}</dd>
         <dt>Assurance du locataire</dt><dd>${bail.assuranceEcheance?(bail.assuranceEcheance<todayISO()?'<span class="neg">Expirée le '+fdate(bail.assuranceEcheance)+'</span>':'Valable jusqu\'au '+fdate(bail.assuranceEcheance)):'<span class="neg">Non fournie</span>'} <button class="linkbtn" onclick="openAssurance('${bail.id}')">mettre à jour</button></dd>
@@ -493,7 +493,7 @@ function scrBilan(m){
         <details><summary>Où reporter les montants sur la 2044 ?</summary><ul class="small">${Object.entries(bil.biens.filter(b=>!b.meuble).reduce((o,b)=>{ for(const k in b.parLigne) o[k]=(o[k]||0)+b.parLigne[k]; return o; },{})).map(([k,v])=>`<li>Ligne ${esc(k)} : ${eur(v)}</li>`).join('')||'<li>Aucune dépense saisie.</li>'}<li>Ligne 211 (loyers bruts) : ${eur(sim.vide.loyers)}</li><li>Ligne 222 (frais de gestion forfaitaires) : ${eur(sim.vide.forfait)}</li></ul></details></div>`:''}
       ${sim.meuble?`<div class="card"><h3>Location meublée — BIC (LMNP)</h3>
         <p><b>Micro-BIC</b> (recettes ≤ ${eur0(sim.meuble.plafond)}) : abattement de ${sim.meuble.abattement} %. ${sim.meuble.micro!==null?`Revenu imposable : <b>${eur(sim.meuble.micro)}</b> — recettes à déclarer sur la 2042-C-PRO (case 5ND) : <b>${eur0(sim.meuble.loyers)}</b>.`:'<span class="neg">Plafond dépassé : régime réel.</span>'}</p>
-        <p><b>Régime réel</b> : recettes − charges = ${eur(sim.meuble.reelAvantAmort)} <i>avant amortissements</i> (le bien et le mobilier s'amortissent : le résultat est souvent nul). Liasse 2031 : un expert-comptable ou un logiciel spécialisé est recommandé.</p>
+        <p><b>Régime réel</b> : recettes − charges = ${eur(sim.meuble.reelAvantAmort)} <i>avant amortissements</i> (le bien et le mobilier s'amortissent : le résultat est souvent nul). Liasse 2031 : un expert-comptable ou un logiciel spécialisé est recommandé.</p>${R('lmnpReintegrationAmortissements')?'<p class="hint"><b>À la revente</b> : depuis le 15 février 2025 (loi de finances pour 2025, art. 84), les amortissements déduits sur le logement sont réintégrés dans la plus-value imposable (le mobilier n\'est pas concerné ; résidences services exclues). Un amortissement qui réduit l\'impôt aujourd\'hui peut augmenter l\'impôt de la vente : faites chiffrer la plus-value par votre notaire.</p>':''}
         ${sim.meuble.lmp?'<p class="neg">Recettes > '+eur0(R('seuilLMP',an+'-12-31'))+' : vérifiez si vous devenez loueur professionnel (LMP).</p>':''}
         <p class="hint">Obligations du loueur meublé : immatriculation (numéro SIRET via le guichet unique de l'INPI) dans les 15 jours du début de l'activité, CFE chaque année (exonération sous ${eur0(R('cfeExoneration',an+'-12-31'))} de recettes). Prélèvements sociaux : ${String(R('prelevementsSociauxMeuble',an+'-12-31')).replace('.',',')} %.</p></div>`:''}
     </div>
@@ -603,13 +603,76 @@ function chargesBilanHtml(an){
     <tr class="tot"><td>Total</td><td class="num">${eur(T.prov)}</td><td class="num">${eur(T.recup)}</td><td class="num">${eur(T.regul)}</td><td class="num">${eur(T.vac)}</td></tr></tbody></table></div>
     <p class="small">Traitement fiscal : les charges récupérables que vous payez pour le compte du locataire ne sont pas déductibles, et les sommes qu'il vous rembourse (provisions, régularisations) ne sont pas imposables — elles sont exclues des « loyers » ci-dessus. Restent déductibles au régime réel : les charges non récupérables, les charges récupérables d'une période sans locataire, et celles que vous n'avez pas pu récupérer au départ d'un locataire (ligne 225 de la 2044). En copropriété, déclarez les provisions versées au syndic (ligne 229) puis, l'année suivante, retranchez la part non déductible (ligne 230).</p></div>`;
 }
-function printEtatLocatif(){
-  const bl=STATE.bailleurs[0]||{}; const t=todayISO();
-  const rows=STATE.biens.filter(b=>b.statut!=='archive').map(bien=>{ const b=bailCourant(bien.id); const l=b?loyerA(b,t):null; const c=b&&b.statut!=='brouillon'?compteLocatif(b):null;
-    return `<tr><td>${esc(adresseBien(bien))}<br><small>${esc(bien.type||'')} ${esc(bien.surface||'')} m² · DPE ${esc(dpeClasse(bien)||'—')}</small></td><td>${b?esc(TYPES_BAIL[b.type].court)+' depuis le '+fdateCourt(b.dateDebut)+(reconductible(b)?'<br><small>échéance '+fdateCourt(echeanceBail(b))+'</small>':''):'Libre'}</td><td class="num">${l?eur(l.loyerHC):'—'}</td><td class="num">${l?eur(l.charges):'—'}</td><td class="num">${b?eur(b.depot):'—'}</td><td class="num">${c?(c.solde>0.01?eur(c.solde):'à jour'):'—'}</td></tr>`; }).join('');
-  printHtml(`<div class="docsheet">${papier({bl},{nature:'Arrêté au '+fdate(t)})}<h1>État locatif</h1>
-    <table><tr><th>Logement</th><th>Bail</th><th class="num">Loyer HC</th><th class="num">Charges</th><th class="num">Dépôt</th><th class="num">Impayés</th></tr>${rows}</table>
-    <p class="small">Document établi par le propriétaire à partir de ses registres de gestion, pour information (banque, notaire, acquéreur). Les données personnelles des locataires n'y figurent pas.</p>
+/* ---- État locatif (un par propriétaire) et dossier pour le notaire (un logement) ---- */
+function garantiesTxt(b){ const g=(b.garants||[]).map(x=>x.type==='visale'?'Visale':x.type==='personne'?'caution '+[x.prenom,x.nom].filter(Boolean).join(' '):x.type).filter(Boolean); if(bienDe(b).gli) g.push('assurance loyers impayés'); return g.join(', ')||'aucune'; }
+function derniereRevision(b){ const h=(b.historiqueLoyer||[]).filter(x=>/Révision/i.test(x.motif||'')).sort((a,c)=>a.du.localeCompare(c.du)).pop(); return h ? {du:h.du, indice:h.irlTrim?trimestreLabel(h.irlTrim):''} : null; }
+function situationFinBail(b){ const cge=congeBailleurEnCours(b);
+  if(b.statut==='preavis' && b.fin && b.fin.date) return (b.fin.motif||'Préavis')+' — fin le '+fdate(b.fin.date);
+  if(cge) return 'Congé du bailleur préparé le '+fdate(cge.creeLe)+' (réception non notée), échéance '+fdate(cge.echeance);
+  return ''; }
+function proceduresBail(b){ const T={mise_en_demeure:'Mise en demeure de payer', mandat_commissaire:'Commandement de payer demandé au commissaire de justice', signalement_caf:'Signalement d\'impayé à la CAF/MSA', conge_bailleur:'Congé du bailleur', troubles_voisinage:'Mise en demeure (troubles)', manquement:'Mise en demeure (manquement au bail)', echeancier:'Plan d\'apurement'};
+  return STATE.docs.filter(d=>d.bailId===b.id && T[d.type]).sort((a,c)=>(a.createdAt||'').localeCompare(c.createdAt||'')).map(d=>T[d.type]+' du '+fdate(d.createdAt)+(d.recuLe?' (reçu le '+fdate(d.recuLe)+')':'')); }
+function printEtatLocatif(bailleurId){
+  const t=todayISO(); const bls=STATE.bailleurs.filter(bl=>!bailleurId || bl.id===bailleurId);
+  const feuilles=bls.map(bl=>{ const biens=STATE.biens.filter(b=>b.statut!=='archive' && b.bailleurId===bl.id); if(!biens.length) return '';
+    const tot={loyer:0, charges:0, depot:0};
+    const rows=biens.map(bien=>{ const b=bailCourant(bien.id); const l=b?loyerA(b,t):null; const c=b&&b.statut!=='brouillon'?compteLocatif(b):null; const rv=b?derniereRevision(b):null; const fin=b?situationFinBail(b):'';
+      if(l){ tot.loyer+=l.loyerHC; tot.charges+=l.charges; tot.depot+=num(b.depot); }
+      return `<tr><td>${esc(adresseBien(bien))}<br><small>${esc(bien.type||'')} ${esc(bien.surface||'')} m² · DPE ${esc(dpeClasse(bien)||'—')}${bien.usufruit?' · usufruit':''}${bien.dateAcquisition?' · acquis le '+fdateCourt(bien.dateAcquisition):''}</small></td>
+        <td>${b?esc(TYPES_BAIL[b.type].court)+' depuis le '+fdateCourt(b.dateDebut)+(reconductible(b)?'<br><small>échéance '+fdateCourt(echeanceBail(b))+'</small>':'')+(fin?'<br><small><b>'+esc(fin)+'</b></small>':''):'Libre'}</td>
+        <td class="num">${l?eur(l.loyerHC):'—'}${b&&num(b.complementLoyer)>0?'<br><small>dont complément '+eur(b.complementLoyer)+'</small>':''}${rv?'<br><small>révisé le '+fdateCourt(rv.du)+(rv.indice?' ('+esc(rv.indice)+')':'')+'</small>':b?'<br><small>jamais révisé</small>':''}</td>
+        <td class="num">${l?eur(l.charges):'—'}</td><td class="num">${b?eur(b.depot):'—'}</td>
+        <td><small>${b?esc(garantiesTxt(b)):'—'}${b&&b.aplTiersPayant?'<br>aide au logement versée au bailleur : '+eur(b.aplMontant):''}</small></td>
+        <td class="num">${c?(c.soldeLocataire>0.01?eur(c.soldeLocataire):'à jour')+(c.cafAttendue>0.01?'<br><small>+ '+eur(c.cafAttendue)+' attendus de la CAF/MSA</small>':''):'—'}${b&&proceduresBail(b).filter(p=>!/^Congé/.test(p)).length?'<br><small>procédure : voir dossier</small>':''}</td></tr>`; }).join('');
+    return `<div class="docsheet">${papier({bl},{nature:'Arrêté au '+fdate(t)})}<h1>État locatif</h1>
+      <p class="small">${esc(nomBailleur(bl))} — ${esc(qualiteBailleur(bl))}</p>
+      <table><tr><th>Logement</th><th>Bail</th><th class="num">Loyer HC</th><th class="num">Charges</th><th class="num">Dépôt</th><th>Garanties</th><th class="num">Dû par le locataire</th></tr>${rows}
+      <tr><th colspan="2">Total des logements loués</th><th class="num">${eur(tot.loyer)}</th><th class="num">${eur(tot.charges)}</th><th class="num">${eur(tot.depot)}</th><th colspan="2"></th></tr></table>
+      <p class="small">Loyers et charges mensuels en vigueur au ${fdate(t)}. Document établi par le propriétaire à partir de ses registres de gestion, pour information (banque, notaire, acquéreur). Les noms et coordonnées des locataires n'y figurent pas.</p>
+      <div class="sigrow"><div class="sigbox">Fait le ${fdate(t)}<div class="line">Signature</div></div><div class="sigbox"></div></div></div>`; }).filter(Boolean);
+  if(!feuilles.length) return toast('Aucun logement à présenter.');
+  printHtml(feuilles.join(''));
+}
+function printDossierNotaire(bienId){
+  const bien=byId('biens', bienId); if(!bien) return; const bl=byId('bailleurs', bien.bailleurId)||{}; const t=todayISO();
+  const b=bailCourant(bienId); const x=b?ctxBail(b.id):null; const dg=bien.diagnostics||{};
+  const ligne=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:'';
+  const diags=(REG.diagnostics||[]).map(d=>{ const dt=dg[d.k]; const fin=dt&&d.ans?addMonths(dt, Math.round(d.ans*12)):null; return `<tr><td>${esc(d.l)}</td><td>${dt?fdateCourt(dt):'—'}</td><td>${dt?(d.ans?(fin<t?'<b>expiré</b>':'jusqu\'au '+fdateCourt(fin)):'illimité'):'à fournir s\'il est requis'}</td></tr>`; }).join('');
+  let bailHtml='<p>Logement libre de toute location à ce jour.</p>';
+  if(b && x){ const l=loyerA(b,t); const c=b.statut!=='brouillon'?compteLocatif(b):null; const rv=derniereRevision(b); const cg=dateLimiteCongeBailleur(b); const imp=c?moisImpayes(b):[]; const proc=proceduresBail(b); const cj=conjointLocataire(b); const fin=situationFinBail(b);
+    bailHtml=`<table class="kv">
+      ${ligne('Type de bail', esc(TYPES_BAIL[b.type].l)+(b.statut==='brouillon'?' (en préparation, non signé)':''))}
+      ${ligne('Locataire(s)', esc(x.locs.map(nomPersonne).join(', ')||'—')+(cj?'<br>'+(cj.lien==='pacs'?'Partenaire de PACS':'Conjoint(e)')+' cotitulaire connu(e) : '+esc(cj.nom):''))}
+      ${ligne('Prise d\'effet', fdate(b.dateDebut)+(b.dateSignature?' (signé le '+fdate(b.dateSignature)+')':''))}
+      ${reconductible(b)?ligne('Échéance en cours', fdate(echeanceBail(b))+(cg&&b.statut==='actif'&&!congeBailleurEnCours(b)?' — congé possible s\'il est reçu au plus tard le '+fdate(cg.limite)+' (échéance du '+fdate(cg.echeance)+')':'')):ligne('Fin du bail', fdate(echeanceBail(b)))}
+      ${ligne('Congé, préavis', esc(fin))}
+      ${ligne('Loyer actuel', eur(l.loyerHC)+' hors charges + '+eur(l.charges)+' de charges'+(num(b.complementLoyer)>0?' (dont complément de loyer '+eur(b.complementLoyer)+')':''))}
+      ${ligne('Révision', b.revision===false?'Pas de clause de révision':((b.irl||{}).trimestre?'IRL, trimestre de référence '+esc(trimestreLabel(b.irl.trimestre)):'IRL')+(rv?' — dernière révision le '+fdate(rv.du)+(rv.indice?' ('+esc(rv.indice)+')':''):' — jamais révisé'))}
+      ${ligne('Dépôt de garantie', eur(b.depot)+' (à transférer à l\'acquéreur avec le bail en cas de vente du logement occupé)')}
+      ${ligne('Garanties', esc(garantiesTxt(b)))}
+      ${ligne('Aide au logement', b.aplTiersPayant?'Versée directement au bailleur (tiers payant) : '+eur(b.aplMontant)+' par mois':'')}
+      ${c?ligne('Compte du locataire', (c.soldeLocataire>0.01?'<b>'+eur(c.soldeLocataire)+' dus</b>'+(imp.length?' ('+(imp.length>4?imp.length+' mois, de '+monthLabel(imp[0].key)+' à '+monthLabel(imp[imp.length-1].key):imp.map(m=>monthLabel(m.key)).join(', '))+')':''):'à jour')+(c.cafAttendue>0.01?' ; '+eur(c.cafAttendue)+' attendus de la CAF/MSA':'')):''}
+      ${ligne('Courriers et procédures', proc.map(esc).join('<br>'))}
+      ${ligne('Zone et encadrement', (bien.zoneTendue?'Zone tendue':bien.zoneTendue===false?'Hors zone tendue':'Zone tendue à vérifier')+((bien.encadrement||{}).actif?' ; encadrement des loyers (référence majorée '+esc(bien.encadrement.loyerRefMaj||'?')+' €/m²)':''))}
+    </table>`; }
+  printHtml(`<div class="docsheet">${papier({bl, bien},{nature:'Dossier arrêté au '+fdate(t), cartouche:false})}<h1>Dossier locatif pour le notaire</h1>
+    <h2>Propriétaire</h2><table class="kv">
+      ${ligne('Bailleur', esc(nomBailleur(bl))+' — '+esc(qualiteBailleur(bl))+(estSociete(bl)&&bl.representant?', représentée par '+esc(bl.representant):''))}
+      ${ligne('Indivisaires', esc(indivisairesListe(bl).join(', ')))}
+      ${ligne('Adresse', esc(adresseBailleur(bl)))}
+      ${ligne('Propriété', (bien.dateAcquisition?esc({achat:'Achat',donation:'Donation',succession:'Succession',construction:'Construction'}[bien.origine]||'Acquisition')+' le '+fdate(bien.dateAcquisition):'Date d\'acquisition non renseignée')+(bien.bienCommun?' ; bien commun'+(bien.conjointBailleur?' avec '+esc(bien.conjointBailleur):''):'')+(bien.usufruit?' ; le bailleur est usufruitier, nu-propriétaire : '+esc(bien.nuProprietaire||'à préciser'):''))}
+    </table>
+    <h2>Logement</h2><table class="kv">
+      ${ligne('Adresse', esc(adresseBien(bien))+(bien.etage?', étage '+esc(bien.etage):'')+(bien.porte?', porte / lot '+esc(bien.porte):''))}
+      ${ligne('Description', esc([bien.type, bien.surface?bien.surface+' m²':'', bien.pieces?bien.pieces+' pièce(s)':'', bien.anneeConstruction?'construit en '+bien.anneeConstruction:''].filter(Boolean).join(', ')))}
+      ${ligne('Immeuble', bien.regime==='copro'?'Copropriété':'Mono-propriété')}
+      ${ligne('Annexes', esc(bien.annexes||''))}
+      ${ligne('DPE', dpeClasse(bien)?'Classe '+dpeClasse(bien)+(dg.dpe?' (établi le '+fdate(dg.dpe)+')':''):'À renseigner')}
+    </table>
+    <h3>Diagnostics enregistrés</h3><table><tr><th>Diagnostic</th><th>Date</th><th>Validité</th></tr>${diags}</table>
+    <h2>Location</h2>${bailHtml}
+    <h2>Pièces à remettre au notaire</h2><ul class="checks"><li>Bail signé et ses avenants${b&&(b.garants||[]).some(g=>g.type==='personne')?', acte(s) de cautionnement':''}</li><li>États des lieux d'entrée (et inventaire du mobilier en meublé)</li><li>Dernières quittances ou relevé du compte locatif, dernière régularisation des charges</li><li>Lettres de révision du loyer${b&&congeBailleurEnCours(b)||b&&b.congeBailleur?', congé délivré et preuve de sa réception':''}</li><li>Dossier de diagnostic technique, attestation d'assurance du locataire</li></ul>
+    <p class="small">${b&&b.type==='vide'?'Vente du logement occupé : le bail se poursuit avec l\'acquéreur, sans droit de préemption du locataire (sauf première vente après division d\'un immeuble, article 10 de la loi du 31 décembre 1975). ':''}Document établi par le propriétaire à partir de ses registres de gestion, à vérifier sur pièces.</p>
     <div class="sigrow"><div class="sigbox">Fait le ${fdate(t)}<div class="line">Signature</div></div><div class="sigbox"></div></div></div>`);
 }
 

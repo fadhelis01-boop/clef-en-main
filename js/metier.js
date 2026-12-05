@@ -23,7 +23,19 @@ function bailOccupe(bienId){ return STATE.baux.find(b=>b.bienId===bienId && ['ac
 function bauxEnCours(){ return STATE.baux.filter(b=>['actif','preavis'].includes(b.statut)); }
 function bailleurDe(x){ return byId('bailleurs', x.bailleurId) || (x.bienId && byId('bailleurs', (byId('biens',x.bienId)||{}).bailleurId)) || {}; }
 function bienDe(bail){ return byId('biens', bail.bienId) || {}; }
-function nomBailleur(bl){ if(!bl) return '—'; return (bl.type==='sci'||bl.type==='morale') ? (bl.raison||'Société') : [bl.prenom, bl.nom].filter(Boolean).join(' ') || '—'; }
+function nomBailleur(bl){ if(!bl) return '—'; if(bl.type==='sci'||bl.type==='morale') return bl.raison||'Société';
+  if(bl.type==='indivision'){ const l=indivisairesListe(bl); return bl.raison || (l.length ? l.join(', ').replace(/, ([^,]*)$/,' et $1') : '') || [bl.prenom, bl.nom].filter(Boolean).join(' ') || '—'; }
+  return [bl.prenom, bl.nom].filter(Boolean).join(' ') || '—'; }
+function indivisairesListe(bl){ return bl && bl.type==='indivision' ? String(bl.indivisaires||'').split('\n').map(s=>s.trim()).filter(Boolean) : []; }
+/* Qui doit signer un acte du bailleur : chaque indivisaire, les deux époux pour un bien commun (vente),
+   le nu-propriétaire avec l'usufruitier pour une vente */
+function signatairesBailleur(bl, bien, o){
+  o=o||{}; bien=bien||{};
+  const base = bl.type==='indivision' && indivisairesListe(bl).length ? indivisairesListe(bl) : [nomBailleur(bl)+((bl.type==='sci'||bl.type==='morale')&&bl.representant?'\nreprésentée par '+bl.representant:'')];
+  if(o.vente && bien.bienCommun && bien.conjointBailleur && bl.type==='physique') base.push(bien.conjointBailleur+'\népoux ou épouse, bien commun');
+  if(o.vente && bien.usufruit && bien.nuProprietaire) base.push(bien.nuProprietaire+'\nnu-propriétaire');
+  return base;
+}
 function nomPersonne(p){ return p ? [p.civilite, p.prenom, p.nom].filter(Boolean).join(' ') : '—'; }
 function nomsLocataires(bail){ return (bail.locataires||[]).map(l=>[l.prenom,l.nom].filter(Boolean).join(' ')).join(' et ') || '—'; }
 function adresseBien(bien, court){ if(!bien) return '—'; const a=[bien.adresse, bien.complement].filter(Boolean).join(', '); return court? a : a+', '+(bien.cp||'')+' '+(bien.ville||''); }
@@ -52,11 +64,32 @@ function echeanceBail(bail, refISO){
   while(fin < ref && n<40){ debut=addDays(fin,1); fin=addDays(addMonths(debut, step), -1); n++; }
   return fin;
 }
-function dateLimiteCongeBailleur(bail){
-  const ech=echeanceBail(bail); if(!ech || !reconductible(bail)) return null;
-  const m = bail.type==='vide' ? R('preavisBailleurVide') : R('preavisBailleurMeuble');
-  return {echeance:ech, limite:addMonths(addDays(ech,1), -m), mois:m};
+/* Dernier jour de réception d'un congé : « terme le 15 juin → au plus tard le 15 décembre ; terme le 30 juin
+   → au plus tard le 31 décembre » (notice de l'arrêté du 13 décembre 2017, art. 641 du code de procédure civile) */
+function limitePreavis(ech, m){ const l=addMonths(ech, -m); return ech===monthLast(monthKey(ech)) ? monthLast(monthKey(l)) : l; }
+/* Congé du bailleur : échéance visée, date limite de réception, date d'effet.
+   - délai déjà passé pour l'échéance en cours → l'échéance suivante (le bail se reconduit) ;
+   - location vide d'un logement acheté occupé (article 15) : congé pour vendre seulement au terme de la
+     première reconduction si le terme en cours tombe moins de 3 ans après l'achat ; congé pour reprise
+     effectif au plus tôt 2 ans après l'achat. */
+function dateLimiteCongeBailleur(bail, o){
+  o=o||{}; if(!bail || !bail.dateDebut || !reconductible(bail)) return null;
+  const ref=o.ref||todayISO(); const vide=bail.type==='vide';
+  const m = vide ? R('preavisBailleurVide') : R('preavisBailleurMeuble');
+  const step = bail.type==='meuble' ? 12 : (bailleurDe(bail).type==='morale'?72:36);
+  const suivante=e=>addDays(addMonths(addDays(e,1), step), -1);
+  let ech=echeanceBail(bail, ref), decale=false, note='', effet=null;
+  if(limitePreavis(ech,m) < ref){ ech=suivante(ech); decale=true; }
+  const acq=vide && bienDe(bail).dateAcquisition;
+  if(acq && acq>bail.dateDebut){
+    const t0=echeanceBail(bail, acq);
+    if(o.motif==='vente' && ech===t0 && t0<addMonths(acq, 12*R('congeVenteApresAchatAns'))){ ech=suivante(t0); note='Logement acheté occupé le '+fdate(acq)+' : le terme en cours tombe moins de '+R('congeVenteApresAchatAns')+' ans après l\'achat, le congé pour vendre ne vaut que pour le terme de la première reconduction ('+fdate(ech)+').'; }
+    if(o.motif==='reprise' && ech===t0 && t0<addMonths(acq, 12*R('congeRepriseApresAchatAns'))){ effet=addMonths(acq, 12*R('congeRepriseApresAchatAns')); note='Logement acheté occupé le '+fdate(acq)+' : le congé pour reprise donné pour ce terme ne prendra effet que le '+fdate(effet)+', '+R('congeRepriseApresAchatAns')+' ans après l\'achat.'; }
+  }
+  return {echeance:ech, effet:effet||ech, limite:limitePreavis(ech,m), mois:m, decale, note};
 }
+/* Congé du bailleur envoyé mais réception pas encore notée */
+function congeBailleurEnCours(bail){ const c=bail&&bail.congeBailleur; return c && !c.recuLe && !c.annule ? c : null; }
 function preavisLocataire(bail, reduit){
   if(bail.type!=='vide') return R('preavisLocMeuble');
   return (reduit || bienDe(bail).zoneTendue) ? R('preavisLocReduit') : R('preavisLocVide');
@@ -493,8 +526,10 @@ function computeAlerts(){
       // assurance du locataire
       if(!bail.assuranceEcheance || bail.assuranceEcheance<t) alerte(L, bail.assuranceEcheance?2:3, bien, bail, 'Attestation d\'assurance à demander : '+nom, bail.assuranceEcheance?'L\'attestation enregistrée a expiré le '+fdate(bail.assuranceEcheance)+'.':'Aucune attestation enregistrée. Le locataire doit la fournir à l\'entrée puis chaque année.', [{l:'Demander', fn:()=>openDoc('demande_assurance', bail.id)}, {l:'J\'ai l\'attestation', fn:()=>openAssurance(bail.id)}]);
       // congé bailleur : fenêtre
-      const cg=dateLimiteCongeBailleur(bail);
-      if(cg && bail.statut==='actif'){ const j=diffDays(t, cg.limite); if(j>=0 && j<=90) alerte(L,3,bien,bail,'Échéance du bail le '+fdate(cg.echeance), `Si vous souhaitez vendre, reprendre le logement ou ne pas renouveler pour motif sérieux, le congé doit être REÇU par le locataire avant le ${fdate(cg.limite)} (${cg.mois} mois). Sinon le bail se renouvelle automatiquement.`, [{l:'Donner congé', fn:()=>openDoc('conge_bailleur', bail.id)}]); }
+      const cg=dateLimiteCongeBailleur(bail); const cge=congeBailleurEnCours(bail);
+      if(cge && bail.statut==='actif'){ const hors=t>cge.limite; alerte(L,hors?1:2,bien,bail, hors?'Congé : réception non notée, délai dépassé':'Congé envoyé : notez sa date de réception', hors?`Le congé préparé le ${fdate(cge.creeLe)} devait être reçu au plus tard le ${fdate(cge.limite)}. S'il l'a été, notez la date de réception ; sinon il est tardif et le bail sera reconduit.`:`${nom} : le délai de préavis court à partir de la réception (avis de réception signé, signification ou remise en main propre). Le bail passera en préavis une fois la date notée.`, cge.docId?[{l:'Noter la réception', fn:()=>openEnvoi(cge.docId)}]:[]); }
+      if(bail.congeBailleur && bail.congeBailleur.horsDelai && !bail.congeBailleur.vu && bail.statut==='actif') alerte(L,2,bien,bail,'Congé reçu hors délai : '+nom, `Reçu le ${fdate(bail.congeBailleur.recuLe)}, après le ${fdate(bail.congeBailleur.limite)} : le bail est reconduit. Un nouveau congé sera possible pour l'échéance suivante.`, [{l:'Compris', fn:()=>{ bail.congeBailleur.vu=true; upsert('baux', bail); refresh(); }}]);
+      if(cg && bail.statut==='actif' && !cge){ const j=diffDays(t, cg.limite); if(j>=0 && j<=90) alerte(L,3,bien,bail,'Échéance du bail le '+fdate(cg.echeance), `Si vous souhaitez vendre, reprendre le logement ou ne pas renouveler pour motif sérieux, le congé doit être REÇU par le locataire avant le ${fdate(cg.limite)} (${cg.mois} mois). Sinon le bail se renouvelle automatiquement.`, [{l:'Donner congé', fn:()=>openDoc('conge_bailleur', bail.id)}]); }
       if(!reconductible(bail)){ const fin=echeanceBail(bail); const j=diffDays(t, fin); if(j>=0 && j<=45) alerte(L,2,bien,bail,'Fin du bail le '+fdate(fin), `${TYPES_BAIL[bail.type].l} : il prend fin automatiquement. Organisez l'état des lieux de sortie.`, [{l:'État des lieux de sortie', fn:()=>openEDL(bail.id,'sortie')}]); }
       if(bail.statut==='preavis' && bail.fin && bail.fin.date){ const j=diffDays(t, bail.fin.date); if(j>=0 && j<=30) alerte(L,2,bien,bail,'Départ du locataire le '+fdate(bail.fin.date), nom+' : fixez le rendez-vous d\'état des lieux de sortie et demandez sa nouvelle adresse.', [{l:'État des lieux de sortie', fn:()=>openEDL(bail.id,'sortie')}]); }
     }

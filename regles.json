@@ -612,6 +612,35 @@
     }
    ]
   },
+  "congeVenteApresAchatAns": {
+   "cat": "conge",
+   "types": [
+    "vide"
+   ],
+   "label": "Logement acheté occupé : congé pour vendre seulement si le terme du bail tombe au moins ce délai après l'achat (sinon au terme de la première reconduction)",
+   "unit": "ans",
+   "src": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000509310",
+   "values": [
+    {
+     "du": "2014-03-27",
+     "v": 3
+    }
+   ]
+  },
+  "congeRepriseApresAchatAns": {
+   "cat": "conge",
+   "types": [
+    "vide"
+   ],
+   "label": "Logement acheté occupé : congé pour reprise effectif au plus tôt ce délai après l'achat",
+   "unit": "ans",
+   "values": [
+    {
+     "du": "2014-03-27",
+     "v": 2
+    }
+   ]
+  },
   "preavisBailleurMeuble": {
    "cat": "conge",
    "types": [
@@ -973,6 +1002,28 @@
     }
    ]
   },
+  "lmnpReintegrationAmortissements": {
+   "cat": "fiscal",
+   "types": [
+    "meuble",
+    "etudiant",
+    "mobilite"
+   ],
+   "label": "LMNP : amortissements déduits réintégrés dans la plus-value lors de la vente (1 = oui)",
+   "unit": "",
+   "note": "Loi de finances pour 2025 (n° 2025-127 du 14 février 2025, art. 84 ; article 150 VB du code général des impôts) : pour les ventes conclues depuis le 15 février 2025, les amortissements du logement déduits pendant la location meublée diminuent le prix d'acquisition, donc augmentent la plus-value imposable. Le mobilier n'est pas concerné ; les résidences services (étudiants, seniors, EHPAD) sont exclues.",
+   "src": "https://www.legifrance.gouv.fr/codes/id/LEGITEXT000006069577",
+   "values": [
+    {
+     "du": "1990-01-01",
+     "v": 0
+    },
+    {
+     "du": "2025-02-15",
+     "v": 1
+    }
+   ]
+  },
   "noticeInformation": {
    "cat": "bail",
    "types": [
@@ -1272,6 +1323,17 @@
    ],
    "texte": "Valeur à utiliser pour les baux dont l'indice de référence est le 2e trimestre. Prochaine publication : 15 octobre 2026.",
    "src": "https://www.insee.fr/fr/statistiques/9022797"
+  },
+  {
+   "date": "2025-02-15",
+   "titre": "LMNP : les amortissements sont réintégrés dans la plus-value de vente",
+   "types": [
+    "meuble",
+    "etudiant",
+    "mobilite"
+   ],
+   "texte": "Depuis le 15 février 2025 (loi de finances pour 2025, art. 84), vendre un logement loué meublé au régime réel coûte plus cher : les amortissements déduits pendant la location sont ajoutés à la plus-value imposable. Le mobilier n'est pas concerné ; les résidences services sont exclues. Faites chiffrer la plus-value par votre notaire avant de fixer un prix.",
+   "src": "https://www.legifrance.gouv.fr/codes/id/LEGITEXT000006069577"
   },
   {
    "date": "2026-02-19",

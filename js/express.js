@@ -94,7 +94,7 @@ function libelleDoc(type){ if(type.startsWith('mail:')) return '📧 '+MAILS[typ
 /* ---- 1. choisir le document ---- */
 function openExpress(type, ficheId){
   if(type) return choisirFiche(type, ficheId);
-  const groupes = GROUPES_DOCS.map(([g,l])=>{ const items=Object.keys(DOCS).filter(k=>DOCS[k].g===g && !['solde','conge'].includes(k)); if(g==='entree') items.push('annonce'); return {l, items}; })
+  const groupes = GROUPES_DOCS.map(([g,l])=>{ const items=Object.keys(DOCS).filter(k=>DOCS[k].g===g && !['solde','conge','changement_proprietaire','deces_locataire'].includes(k)); if(g==='entree') items.push('annonce'); return {l, items}; })
     .concat([{l:'E-mails types', items:Object.keys(MAILS).map(k=>'mail:'+k)}]);
   const m=openModal({title:'⚡ Courrier rapide', wide:true, body:`<p>Faites n'importe quel courrier ou document <b>sans enregistrer de logement</b> : vous remplissez une fiche courte (propriétaire, locataire, logement), l'appli fait le reste. Quel document voulez-vous ?</p>
     <div class="field"><input type="search" id="xpQ" placeholder="Rechercher : quittance, relance, congé, attestation…" aria-label="Rechercher un document"></div>
