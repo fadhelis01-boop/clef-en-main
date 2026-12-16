@@ -199,9 +199,9 @@ async function openEnvoi(docId){
       panel.innerHTML = `<h3 class="fsect">E-mail</h3>${formHtml([
         {n:'to', l:'Destinataire(s)', t:'text', v:destMail, ph:'adresse@exemple.fr'},
         {n:'objet', l:'Objet', t:'text', v:mailTpl.o}, {n:'corps', l:'Message', t:'textarea', rows:8, v:mailTpl.c}],'ml')}
-        <div class="btnrow"><button class="btn btn-teal" id="mlSend">${isMobile()?'Partager avec le PDF':'Ouvrir ma messagerie'}</button>${isMobile()?'<button class="btn btn-ghost" id="mlTxt">Sans pièce jointe</button>':''}</div>
-        <p class="hint">${isMobile()?'Choisissez Gmail, Mail, Outlook… dans la liste : le PDF est joint automatiquement.':'Le PDF est téléchargé en même temps : glissez-le dans le message comme pièce jointe.'} Les quittances par e-mail nécessitent l'accord du locataire (article 21).</p>`;
-      if(['quittance','avis_echeance'].includes(doc.type) && !x.bail.express && x.bail.accordDemat!==true){
+        <div class="btnrow">${isMobile()?'':'<button class="btn btn-teal" id="mlEml">📨 E-mail prêt avec le PDF (Outlook, Thunderbird, Courrier)</button>'}<button class="btn ${isMobile()?'btn-teal':'btn-ghost'}" id="mlSend">${isMobile()?'Partager avec le PDF':'🌐 Gmail, webmail : ouvrir ma messagerie'}</button>${isMobile()?'<button class="btn btn-ghost" id="mlTxt">Sans pièce jointe</button>':''}</div>
+        <p class="hint">${isMobile()?'Choisissez Gmail, Mail, Outlook… dans la liste : le PDF est joint automatiquement. Sur iPhone, ajoutez l\'adresse du destinataire dans « À ».':'« E-mail prêt » télécharge un fichier .eml : ouvrez-le, le message s\'ouvre avec le PDF joint. Pour une messagerie en ligne, le PDF est téléchargé en même temps : ajoutez-le au message (trombone).'} Le texte envoyé est gardé dans Courriers › Envoyés.${doc.type==='quittance'?' Les quittances par e-mail nécessitent l\'accord du locataire (article 21).':''}</p>`;
+      if(doc.type==='quittance' && !x.bail.express && x.bail.accordDemat!==true){
         panel.insertAdjacentHTML('afterbegin', `<div class="infobox warn" id="mlAccordBox"><b>Accord du locataire non noté.</b> La loi n'autorise l'envoi de la quittance par e-mail qu'avec l'accord exprès du locataire (article 21 de la loi du 6 juillet 1989). Sans cet accord, remettez-la imprimée ou par courrier.<div class="btnrow"><button class="btn btn-ghost" id="mlAccord">Le locataire a donné son accord écrit</button></div></div>`);
         panel.querySelector('#mlAccord').onclick=()=>{ const b=byId('baux', x.bail.id); b.accordDemat=true; b.accordDematLe=todayISO(); upsert('baux', b); x.bail.accordDemat=true; panel.querySelector('#mlAccordBox').remove(); toast('Accord noté sur le bail.'); };
       }
@@ -217,8 +217,12 @@ async function openEnvoi(docId){
           if(withPdf && !isMobile()){ try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html, pdfMeta(doc)); downloadBlob(bl, docFileName(doc)); }catch(e){ toast('PDF indisponible : imprimez en PDF puis joignez-le.', 4500); } }
           location.href='mailto:'+encodeURIComponent(v.to||'')+'?subject='+encodeURIComponent(v.objet)+'&body='+encodeURIComponent(v.corps);
         }
-        journaliserEnvoi(doc,'mail', v.to||''); toast('Envoi noté dans l\'historique du document.');
+        enregistrerCourriel([doc], {to:v.to||'', objet:v.objet, corps:v.corps, canal:withPdf?(isMobile()?'partage':'webmail'):'mailto'}); toast('Envoi noté : texte gardé dans Courriers › Envoyés.');
       };
+      const eb=panel.querySelector('#mlEml'); if(eb) eb.onclick=async()=>{ const v=formValues(panel);
+        try{ toast('Préparation du PDF…'); const bl=await pdfBlob(html, pdfMeta(doc)); const eml=emlMessage({from:expediteurMail(x.bl), to:String(v.to||'').split(/[,;\s]+/).filter(Boolean), objet:v.objet, corps:v.corps, pieces:[{nom:docFileName(doc), bytes:new Uint8Array(await bl.arrayBuffer())}]});
+          downloadBlob(new Blob([eml], {type:'message/rfc822'}), docFileName(doc).replace(/\.pdf$/,'.eml')); enregistrerCourriel([doc], {to:v.to||'', objet:v.objet, corps:v.corps, canal:'eml'}); toast('Ouvrez le fichier .eml téléchargé : l\'e-mail est prêt, PDF joint.', 6000); }
+        catch(e){ console.error(e); toast('PDF indisponible ici : utilisez « Imprimer » puis « Enregistrer en PDF ».', 5000); } };
       panel.querySelector('#mlSend').onclick=()=>send(true);
       const t=panel.querySelector('#mlTxt'); if(t) t.onclick=()=>send(false);
       return;

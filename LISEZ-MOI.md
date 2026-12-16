@@ -87,6 +87,24 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.15.0 : avis d'échéance et quittances par e-mail (16 décembre 2026)
+
+- **Loyers › « 📧 Avis et quittances par e-mail »** : la liste des locataires du mois, avec pour chacun la lettre conseillée et les pièces à joindre. On peut changer de mois, noter une adresse e-mail manquante ou choisir « Sur papier » pour un bail.
+- **Lettre type selon la situation**, signée avec les coordonnées du bailleur :
+  - *première demande* : explique l'envoi mensuel et demande l'accord pour les quittances par e-mail (article 21) ;
+  - *avis habituel* : montant détaillé, aide de la CAF déduite, date limite, IBAN et libellé du virement ;
+  - *rappel d'impayé* : mois dus, aides (CAF, FSL, ADIL), échéancier ; au second rappel, la mise en demeure est annoncée et l'appli conseille le recommandé ;
+  - *quittance seule* quand le mois est déjà réglé.
+- **PDF joints** : l'avis d'échéance du mois et la quittance du mois précédent (un reçu si le paiement est partiel). Sans l'accord du locataire, la quittance n'est pas jointe : bouton pour noter l'accord ou pour l'imprimer.
+- **Aperçu avant envoi** : l'e-mail tel qu'il partira (de, à, copie, objet, texte modifiable) et chaque PDF à l'écran. L'appli signale ce qui manque : adresse, IBAN, mentions obligatoires, caution à informer, recommandé conseillé.
+- **Envoi** :
+  - iPhone et Android : partage vers Mail ou Gmail avec les PDF déjà dans le message ;
+  - ordinateur : fichier .eml qui s'ouvre dans Outlook, Thunderbird ou Courrier avec les PDF joints, ou PDF téléchargés et messagerie en ligne.
+- **Historique** : Courriers › « 📨 Envoyés » liste tout ce qui est parti. On peut y relire le texte exact de chaque e-mail, rouvrir ses PDF et l'archiver en .eml. Il est repris dans les copies de sécurité.
+- **Rappel sur l'accueil** du 18 au 5 du mois suivant, quand des avis restent à envoyer. Bouton « Pas ce mois-ci ».
+- L'envoi par e-mail d'un document seul garde aussi le texte envoyé. Sur ordinateur, il propose l'e-mail prêt avec le PDF joint.
+- L'avertissement sur l'accord du locataire ne s'affiche plus pour l'avis d'échéance : la loi ne le demande que pour la quittance.
+
 ## Nouveautés 2.14.0 (audit « propriétaire débutant » n° 2 du 6 décembre 2026)
 
 - **Dépôt de garantie noté à part** : champ « dont dépôt de garantie » dans « Encaisser », bouton sur la fiche du bail. Si un virement de l'entrée contient le dépôt, l'appli le repère et propose de le mettre à part : il n'est plus compté comme loyer (plus de mois « payés » à tort ni de quittance possible pour ces mois).

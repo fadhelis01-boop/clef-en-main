@@ -359,3 +359,12 @@ details.alert-plus>summary{cursor:pointer;list-style:revert} details.alert-plus>
 .lamt small.neg{display:block;font-weight:600}
 @media (max-width:600px){.tabs[role=tablist]{display:grid;grid-template-columns:repeat(4,1fr);gap:0}.tabs[role=tablist] button{text-align:center;padding:9px 4px;font-size:13.5px;white-space:normal;line-height:1.2}}
 .docsheet table.kv th{text-align:left;width:30%;font-weight:600;vertical-align:top;background:none}
+/* envoi mensuel par e-mail : aperçu du message */
+.mailprev{border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;margin:6px 0 12px}
+.mailprev .mphead{background:#F6F7F9;padding:10px 14px;font-size:13.5px;border-bottom:1px solid var(--line)}
+.mailprev .mphead div{display:flex;gap:10px;padding:2px 0}.mailprev .mphead span{min-width:64px;color:var(--muted,#6B7280)}
+.mailprev .mpbody{white-space:pre-wrap;padding:14px;font-size:14px;line-height:1.5;max-height:420px;overflow:auto}
+.mailprev .mppj{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.okc{color:var(--ok);font-weight:600}
+.infobox.ok{background:#E7F4EC;color:#1E5233}
+.mlrow .lmain{display:flex;flex-direction:column;gap:2px}.mlmissbox{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:6px}.mlmissbox .field{margin:0;min-width:220px}

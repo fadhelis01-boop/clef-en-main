@@ -484,6 +484,11 @@ function computeAlerts(){
   const lb=STATE.settings.lastBackup;
   if(STATE.baux.length && (!lb || diffDays(jourLocal(lb), t)>30))
     alerte(L, lb?2:1, null, null, lb?'Faites une copie de sécurité':'Aucune copie de sécurité', lb?'Dernière copie le '+fdate(jourLocal(lb))+'. Une copie par mois protège vos données (perte du téléphone, changement d\'appareil).':'Vos données ne sont que sur cet appareil. Faites une copie et rangez-la dans votre Drive, iCloud ou vos e-mails.', [{l:'Faire la copie', fn:()=>openSauvegarde()}]);
+  // avis d'échéance du mois à envoyer par e-mail (du 18 au 5 suivant)
+  if(typeof bauxMensuelsAEnvoyer==='function'){ const j=+t.slice(8,10); const mkE = j>=18 ? nextMonthKey(monthKey(t)) : (j<=5 ? monthKey(t) : null);
+    const ls = mkE && !(STATE.settings.mensuelVu||{})[mkE] ? bauxMensuelsAEnvoyer(mkE) : [];
+    if(ls.length) alerte(L, 3, null, null, 'Avis d\'échéance '+deMois(mkE)+' à envoyer par e-mail', plural(ls.length,'locataire')+' : '+ls.map(s=>nomsLocataires(s.bail)).join(', ')+'. L\'appli prépare chaque e-mail avec la bonne lettre, l\'avis et la quittance en PDF ; vous relisez avant l\'envoi.',
+      [{l:'Préparer les e-mails', fn:()=>openEnvoiMensuel(mkE)}, {l:'Pas ce mois-ci', fn:()=>{ STATE.settings.mensuelVu=Object.assign({}, STATE.settings.mensuelVu||{}, {[mkE]:true}); save(); refresh(); }}]); }
   // nouveautés réglementaires non lues
   const vu=STATE.settings.regVu||STATE.settings.createdAt||'2000-01-01';
   REG.journal.filter(j=>j.date>vu).slice(0,3).forEach(j=>{
@@ -566,7 +571,7 @@ function computeAlerts(){
       }
       // quittances non envoyées pour les mois soldés (3 derniers mois)
       const sans=c.lignes.filter(l=>l.kind==='loyer' && l.etat==='paye' && l.key>=prevMonthKey(prevMonthKey(monthKey(t))) && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='quittance' && (d.data||{}).mois===l.key));
-      if(sans.length) alerte(L,3,bien,bail,'Quittance à envoyer : '+nom, sans.map(l=>monthLabel(l.key)).join(', ')+' payé — la quittance est due si le locataire la demande (gratuite).', [{l:'Faire la quittance', fn:()=>openDoc('quittance', bail.id, {mois:sans[sans.length-1].key})}]);
+      if(sans.length) alerte(L,3,bien,bail,'Quittance à envoyer : '+nom, sans.map(l=>monthLabel(l.key)).join(', ')+' payé — la quittance est due si le locataire la demande (gratuite).', [{l:'Faire la quittance', fn:()=>openDoc('quittance', bail.id, {mois:sans[sans.length-1].key})}].concat(typeof emailsBail==='function' && emailsBail(bail).length && bail.accordDemat===true ? [{l:'Envoyer par e-mail', fn:()=>openApercuMensuel(bail.id, nextMonthKey(sans[sans.length-1].key))}] : []));
       // décision du juge : résiliation (expulsion) ou délais de paiement
       const resil=bailResilie(bail), dj=delaisJudiciaires(bail);
       if(resil){ const pe=prochaineEtapeExpulsion(bail); if(pe) alerte(L,pe.niv,bien,bail,'Bail résilié — '+pe.titre+' : '+nom, pe.texte, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]); }
