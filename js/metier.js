@@ -131,7 +131,7 @@ function echeancesBail(bail, untilISO){
       const loyerHC=r2(l.loyerHC*prorata), charges=r2(l.charges*prorata);
       const jour = Math.min(num(bail.jourPaiement)||1, 28);
       let due = bail.terme==='echu' ? addMonths(mk+'-'+String(jour).padStart(2,'0'), 1) : mk+'-'+String(jour).padStart(2,'0');
-      if(bail.terme!=='echu' && start===bail.dateDebut && mk===monthKey(bail.dateDebut)) due = bail.dateDebut;
+      if(bail.terme!=='echu' && start===bail.dateDebut && mk===monthKey(bail.dateDebut) && bail.dateDebut>due) due = bail.dateDebut;
       const jg=bailResilie(bail);
       if((jg && monthFirst(mk)>jg.resilieLe) || (mt && monthFirst(mk)>mt)){ const ind=r2(num((jg&&jg.indemnite)||(l.loyerHC+l.charges))*prorata);
         out.push({key:mk, kind:'loyer', indemnite:true, label:'Indemnité d\'occupation '+monthLabel(mk)+(prorata<1?' (prorata '+jours+' j)':''), debut, fin:finM, prorata, loyerHC:ind, charges:0, montant:ind, due}); }
@@ -387,6 +387,19 @@ function prerequisSignature(bail, bien){
   else if(diffDays(dg.erp, sig)>183) out.push({k:'erp', c:'État des risques (ERP) à refaire', fix:'bien', t:'État des risques (ERP) de plus de 6 mois à la date de signature : à refaire.'});
   if(bail.type!=='mobilite' && bien.zoneTendue!==true && bien.zoneTendue!==false) out.push({k:'zone', c:'Zone tendue à vérifier', fix:'bien', t:'Zone tendue non renseignée : le préavis du locataire et le loyer de relocation en dépendent.'});
   if(enc.actif && !(num(enc.loyerRef)&&num(enc.loyerRefMaj))) out.push({k:'enc', c:'Plafonds de l\'encadrement', fix:'bien', t:'Encadrement des loyers : loyer de référence et loyer de référence majoré à indiquer (ils figurent dans le bail).'});
+  // diagnostics que l'année de construction rend obligatoires (C3)
+  const an=num(bien.anneeConstruction), pc=bien.parcours||{}, anSig=+String(sig).slice(0,4);
+  if(an && an<1949 && !dg.crep) out.push({k:'crep', c:'Constat plomb (CREP)', fix:'bien', t:'Constat de risque d\'exposition au plomb (CREP) : obligatoire et annexé au bail, immeuble construit avant 1949.'});
+  if(an && an<1997 && !dg.amiante) out.push({k:'amiante', c:'Repérage amiante (DAPP)', fix:'bien', t:'Repérage amiante des parties privatives (DAPP) : obligatoire (permis de construire antérieur à juillet 1997), à tenir à la disposition du locataire.'});
+  if(!pc.elecRecent){ if(!dg.elec && an && an<=anSig-15) out.push({k:'elec', c:'Diagnostic électricité', fix:'bien', t:'État de l\'installation intérieure d\'électricité : obligatoire et annexé au bail si l\'installation a plus de 15 ans (immeuble de '+an+'). Si elle a été entièrement refaite depuis moins de 15 ans, indiquez-le dans le parcours.'});
+    else if(dg.elec && diffDays(dg.elec, sig)>6*365+1) out.push({k:'elec', c:'Diagnostic électricité à refaire', fix:'bien', t:'État de l\'installation d\'électricité de plus de 6 ans à la signature : à refaire.'}); }
+  if(/gaz/i.test(bien.chauffageDetail||'') && !pc.pasDeGaz){ if(!dg.gaz && an && an<=anSig-15) out.push({k:'gaz', c:'Diagnostic gaz', fix:'bien', t:'État de l\'installation intérieure de gaz : obligatoire et annexé au bail si l\'installation a plus de 15 ans.'});
+    else if(dg.gaz && diffDays(dg.gaz, sig)>6*365+1) out.push({k:'gaz', c:'Diagnostic gaz à refaire', fix:'bien', t:'État de l\'installation de gaz de plus de 6 ans à la signature : à refaire.'}); }
+  if(!bien.permisLouerConnu && !bien.permisLouer) out.push({k:'permis', c:'Permis de louer à vérifier', fix:'bien', t:'Permis de louer : vérifiez en mairie si votre commune impose une autorisation ou une déclaration préalable de mise en location, puis indiquez-le dans la fiche du logement.'});
+  // Visale : visa et contrat de cautionnement signés avant le bail (C4)
+  const vis=(bail.garants||[]).find(g=>g.type==='visale');
+  if(vis && !String(vis.visa||'').trim()) out.push({k:'visa', c:'Numéro de visa Visale', fix:'visale', t:'Visale : numéro de visa du locataire à indiquer (sans visa valide à la signature, pas de garantie).'});
+  if(vis && !vis.contratSigne) out.push({k:'visale', c:'Contrat de cautionnement Visale', fix:'visale', t:'Visale : acceptez le visa et signez en ligne le contrat de cautionnement Visale (visale.fr) avant de signer le bail. Signé après le bail, il ne vous couvre pas.'});
   const cautions=(bail.garants||[]).filter(g=>g.type==='personne');
   if(cautions.some(g=>!(g.nom&&g.adresse))) out.push({k:'caution_adr', c:'Adresse de la caution', fix:'bail', t:'Caution : nom et adresse complète à indiquer.'});
   if(contratManquant(bail)) out.push({k:'contrat', c:'Contrat de bail à établir', fix:'contrat', t:'Contrat de bail non établi : préparez-le dans l\'appli (ou ajoutez le scan du bail papier signé dans le coffre-fort, catégorie « Bail signé »).'});
@@ -397,6 +410,7 @@ function ouvrirPrerequis(fix, bail){
   if(fix==='bien') return openBienForm(bail.bienId);
   if(fix==='caution') return openDoc('acte_caution', bail.id);
   if(fix==='contrat') return openDoc('contrat_bail', bail.id);
+  if(fix==='visale') return openVisale(bail.id);
   return editBail(bail.id);
 }
 
@@ -505,7 +519,7 @@ function computeAlerts(){
     // diagnostics expirés
     const dg=bien.diagnostics||{};
     (REG.diagnostics||[]).forEach(dd=>{ if(!dd.ans || !dg[dd.k] || dd.k==='erp') return; const fin=addMonths(dg[dd.k], Math.round(dd.ans*12)); if(fin<addDays(t,60)) alerte(L, fin<t?2:3, bien, bail, dd.l+(fin<t?' expiré':' bientôt expiré'), nomBien(bien)+' — valable jusqu\'au '+fdate(fin)+'.', [{l:'Mettre à jour', fn:()=>go('bien',{id:bien.id, tab:'infos'})}]); });
-    if(bien.regime==='copro' && !(bien.pno||{}).assureur) alerte(L,3,bien,bail,'Assurance PNO à renseigner', nomBien(bien)+' : l\'assurance propriétaire non occupant est obligatoire en copropriété.', [{l:'Compléter', fn:()=>go('bien',{id:bien.id, tab:'infos'})}]);
+    if(bien.regime==='copro' && !(bien.pno||{}).assureur) alerte(L,bail&&bail.statut!=='brouillon'?2:3,bien,bail,'Assurance PNO à renseigner', nomBien(bien)+' : l\'assurance propriétaire non occupant est obligatoire en copropriété.', [{l:'Compléter', fn:()=>go('bien',{id:bien.id, tab:'infos'})}]);
     // charges : décompte annuel attendu, puis régularisation de chaque bail (y compris anciens locataires)
     const avecProv=STATE.baux.filter(b=>b.bienId===bien.id && b.statut!=='brouillon' && b.chargesType==='provision' && b.dateDebut);
     if(avecProv.length){
@@ -532,7 +546,10 @@ function computeAlerts(){
       // B2 : état des lieux d'entrée absent
       if(edlEntreeManquant(bail)) alerte(L,1,bien,bail,'État des lieux d\'entrée manquant : '+nom, `Le locataire est entré le ${fdate(bail.dateDebut)} et aucun état des lieux d'entrée n'est enregistré. Sans lui, le locataire est présumé avoir reçu le logement en bon état, mais vous ne pourrez rien prouver à la sortie : aucune retenue sur le dépôt de garantie ne sera défendable (article 1731 du code civil). Faites-le tout de suite, ensemble et avec photos. Le locataire peut demander à le compléter dans les 10 jours (le premier mois de chauffe pour le chauffage).`, [{l:'Faire l\'état des lieux', fn:()=>openEDL(bail.id,'entree')}, {l:'Il est fait sur papier', fn:()=>{ bail.edlHors=t; upsert('baux', bail); toast('Noté. Scannez-le dans le coffre-fort du logement (catégorie « États des lieux signés »).', 6000); go('bien',{id:bien.id, tab:'docs'}); }}]);
       // B3 : contrat de bail absent du dossier
-      if(contratManquant(bail)) alerte(L,2,bien,bail,'Contrat de bail absent du dossier : '+nom, 'Le bail est noté comme signé, mais le contrat n\'a pas été établi dans l\'appli et aucun scan n\'est rangé dans le coffre-fort. En cas de litige, le juge demandera l\'exemplaire signé.', [{l:'Établir le contrat', fn:()=>openDoc('contrat_bail', bail.id)}, {l:'Bail papier : ajouter le scan', fn:()=>{ bail.contratHors=t; upsert('baux', bail); go('bien',{id:bien.id, tab:'docs'}); }}]);
+      const scanBail={l:bail.signeHors?'Ajouter le scan du bail signé':'Bail papier : ajouter le scan', fn:()=>{ bail.contratHors=t; upsert('baux', bail); go('bien',{id:bien.id, tab:'docs'}); }};
+      if(contratManquant(bail)) alerte(L,2,bien,bail,(bail.signeHors?'Scan du bail signé à ranger : ':'Contrat de bail absent du dossier : ')+nom, bail.signeHors?'Le bail a été signé hors de l\'appli : photographiez ou scannez l\'exemplaire signé (toutes les pages et les annexes) et rangez-le dans le coffre-fort, catégorie « Bail signé ». En cas de litige, c\'est la pièce que le juge demandera.':'Le bail est noté comme signé, mais le contrat n\'a pas été établi dans l\'appli et aucun scan n\'est rangé dans le coffre-fort. En cas de litige, le juge demandera l\'exemplaire signé.', bail.signeHors?[scanBail]:[{l:'Établir le contrat', fn:()=>openDoc('contrat_bail', bail.id)}, scanBail]);
+      if(cautionManquante(bail)) alerte(L,2,bien,bail,'Acte de cautionnement absent du dossier : '+nom, 'Une caution est prévue, mais son acte de cautionnement n\'est ni établi dans l\'appli ni rangé dans le coffre-fort. Sans acte écrit et signé, la caution n\'est pas engagée : vous ne pourrez rien lui réclamer. Remettez-lui aussi un exemplaire du bail (article 22-1 de la loi du 6 juillet 1989).', [...(bail.signeHors?[]:[{l:'Préparer l\'acte', fn:()=>openDoc('acte_caution', bail.id)}]), {l:'Acte signé : ajouter le scan', fn:()=>{ bail.cautionHors=t; upsert('baux', bail); go('bien',{id:bien.id, tab:'docs'}); }}]);
+      if(visaleAVerifier(bail)) alerte(L,2,bien,bail,'Visale : contrat de cautionnement signé ? '+nom, 'La garantie Visale ne joue que si vous avez signé en ligne le contrat de cautionnement Visale avant le bail, avec le visa du locataire. Vérifiez dans votre espace bailleur sur visale.fr et notez-le ici.', [{l:'Noter le contrat Visale', fn:()=>openVisale(bail.id)}, {l:'Espace Visale', fn:()=>window.open('https://www.visale.fr/','_blank','noopener')}]);
       // B1 : dépôt de garantie
       const pDep=paiementAvecDepot(bail);
       if(pDep) alerte(L,1,bien,bail,'Ce paiement contient-il le dépôt de garantie ? '+nom, `Paiement de ${eur(pDep.montant)} reçu le ${fdate(pDep.date)}, au début du bail. S'il comprend le dépôt de garantie (${eur(bail.depot)}), l'appli le compte pour l'instant comme du loyer : des mois non payés paraissent réglés, et une quittance pourrait être établie à tort. Le dépôt n'est pas un loyer : il se rend à la sortie.`, [{l:'Oui, mettre le dépôt à part', fn:()=>{ noterDepot(bail, {montant:bail.depot, date:pDep.date, mode:pDep.mode, paiementId:pDep.id}); toast('Dépôt de garantie noté à part ; le paiement est corrigé.', 5000); refresh(); }}, {l:'Non', fn:()=>{ bail.depotQuestion=t; upsert('baux', bail); refresh(); }}]);
@@ -562,7 +579,7 @@ function computeAlerts(){
             alerte(L,1,bien,bail,'Signalement CAF obligatoire : '+nom, `Impayé constitué : ${eur(dette)} dus, soit au moins 2 mois de loyer et charges nets de l'aide (${eur(seuilCaf)}). Signalez-le à la CAF/MSA dans les ${R('cafSignalement')} mois, sinon elle peut vous réclamer les aides versées.`, [{l:'Courrier CAF', fn:()=>openDoc('signalement_caf', bail.id)}]);
           // garanties Visale / assurance loyers impayés : la déclaration dans le délai du contrat conditionne l'indemnisation
           const visale=(bail.garants||[]).some(g=>g.type==='visale'), gli=!!bien.gli;
-          if((visale||gli) && !(bail.sinistreDeclare && bail.sinistreDeclare>=plusVieux.due))
+          if((visale||gli) && (jours>=10 || relances.length) && !(bail.sinistreDeclare && bail.sinistreDeclare>=plusVieux.due))
             alerte(L,1,bien,bail,(visale?'Déclarer l\'impayé à Visale : ':'Déclarer l\'impayé à l\'assurance loyers impayés : ')+nom, `${eur(dette)} impayés depuis le ${fdate(plusVieux.due)}. La garantie ne joue que si l'impayé est déclaré dans le délai fixé par ${visale?'le contrat de cautionnement Visale (espace bailleur sur visale.fr)':'votre contrat d\'assurance'} : faites-le sans attendre, avec le décompte des sommes dues.`,
               [...(visale?[{l:'Espace Visale', fn:()=>window.open('https://www.visale.fr/','_blank','noopener')}]:[]), {l:'C\'est déclaré', fn:()=>{ bail.sinistreDeclare=t; upsert('baux', bail); toast('Déclaration notée.'); refresh(); }}]);
           if((bail.garants||[]).some(g=>g.type==='personne') && imp.length>=1 && jours>15 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='info_caution' && d.createdAt>=plusVieux.due))
@@ -602,7 +619,8 @@ function computeAlerts(){
         else if(!rv.enRetard && dans<=30 && rv.publie) alerte(L,3,bien,bail,'Révision annuelle le '+fdate(rv.anniversaire), `${nom} : nouveau loyer possible ${eur(rv.nouveau)} (IRL ${trimestreLabel(rv.prochainTrim)}).`, [{l:'Préparer la lettre', fn:()=>openDoc('revision_irl', bail.id)}]);
       }
       // assurance du locataire
-      if(!resil && (!bail.assuranceEcheance || bail.assuranceEcheance<t)) alerte(L, bail.assuranceEcheance?2:3, bien, bail, 'Attestation d\'assurance à demander : '+nom, bail.assuranceEcheance?'L\'attestation enregistrée a expiré le '+fdate(bail.assuranceEcheance)+'.':'Aucune attestation enregistrée. Le locataire doit la fournir à l\'entrée puis chaque année.', [{l:'Demander', fn:()=>openDoc('demande_assurance', bail.id)}, {l:'J\'ai l\'attestation', fn:()=>openAssurance(bail.id)}]);
+      const jEntree=bail.dateDebut&&bail.dateDebut<=t ? diffDays(bail.dateDebut, t) : -1;
+      if(!resil && (!bail.assuranceEcheance || bail.assuranceEcheance<t)) alerte(L, bail.assuranceEcheance?2:(jEntree>30?1:jEntree>=0?2:3), bien, bail, 'Attestation d\'assurance à demander : '+nom, (bail.assuranceEcheance?'L\'attestation enregistrée a expiré le '+fdate(bail.assuranceEcheance)+'.':'Aucune attestation enregistrée. Le locataire doit la fournir à la remise des clés, puis chaque année.')+(jEntree>30||bail.assuranceEcheance?' Sans attestation un mois après une mise en demeure, deux suites possibles : faire jouer la clause résolutoire du bail, ou souscrire une assurance pour son compte et en récupérer le coût sur le loyer (article 7 g de la loi du 6 juillet 1989).':' Un premier sinistre (dégât des eaux) sans assurance du locataire resterait à votre charge.'), [{l:'Demander', fn:()=>openDoc('demande_assurance', bail.id)}, {l:'J\'ai l\'attestation', fn:()=>openAssurance(bail.id)}]);
       // congé bailleur : fenêtre
       const cg=dateLimiteCongeBailleur(bail); const cge=congeBailleurEnCours(bail);
       if(!resil && cge && bail.statut==='actif'){ const hors=t>cge.limite; alerte(L,hors?1:2,bien,bail, hors?'Congé : réception non notée, délai dépassé':'Congé envoyé : notez sa date de réception', hors?`Le congé préparé le ${fdate(cge.creeLe)} devait être reçu au plus tard le ${fdate(cge.limite)}. S'il l'a été, notez la date de réception ; sinon il est tardif et le bail sera reconduit.`:`${nom} : le délai de préavis court à partir de la réception (avis de réception signé, signification ou remise en main propre). Le bail passera en préavis une fois la date notée.`, cge.docId?[{l:'Noter la réception', fn:()=>openEnvoi(cge.docId)}]:[]); }
@@ -628,7 +646,7 @@ function computeAlerts(){
     if(['04','05'].includes(mo)) alerte(L,2,null,null,'Déclaration des revenus '+(num(y)-1)+' (avril-juin)', 'Les totaux de vos loyers et charges de l\'année sont prêts dans « Bilan ». Location vide : 2044 ou micro-foncier ; meublé : 2042-C-PRO.', [{l:'Ouvrir le bilan', fn:()=>go('bilan',{annee:String(num(y)-1)})}]);
     if(['05','06'].includes(mo)) alerte(L,3,null,null,'Déclaration d\'occupation des logements (avant le 1er juillet)', 'Sur impots.gouv.fr › « Gérer mes biens immobiliers » : à faire si l\'occupant d\'un de vos logements a changé depuis le 1er janvier précédent.'+(t>='2027-01-01'?' Depuis 2027, la loi n° 2026-1072 impose aussi d\'y déclarer le loyer hors charges de chaque logement loué (et le complément de loyer en zone d\'encadrement), sous peine d\'une amende de 150 €.':''), [{l:'impots.gouv.fr', fn:()=>window.open('https://www.impots.gouv.fr/particulier/gerer-mes-biens-immobiliers','_blank','noopener')}]);
     if(['09','10'].includes(mo)) alerte(L,3,null,null,'Taxe foncière (mi-octobre)', 'Pensez à l\'enregistrer dans les dépenses du bien : la part « ordures ménagères » (TEOM) se récupère sur le locataire.', [{l:'Ajouter une dépense', fn:()=>openDepense()}]);
-    if(['11','12'].includes(mo) && STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut))) alerte(L,3,null,null,'CFE des locations meublées (15 décembre)', 'La cotisation foncière des entreprises concerne les loueurs en meublé (exonération possible sous '+eur0(R('cfeExoneration'))+' de recettes).', []);
+    if(['11','12'].includes(mo) && t.slice(8)<='15' || mo==='11') { if(STATE.baux.some(b=>estMeuble(b) && ['actif','preavis'].includes(b.statut) && b.dateDebut && b.dateDebut<t.slice(0,4)+'-01-01')) alerte(L,3,null,null,'CFE des locations meublées (15 décembre)', 'La cotisation foncière des entreprises concerne les loueurs en meublé (exonération possible sous '+eur0(R('cfeExoneration'))+' de recettes). Elle n\'est pas due l\'année du début de la location.', []); }
   }
   // données personnelles d'un ancien locataire : à effacer une fois passés les délais de prescription (promesse du contrat)
   STATE.baux.filter(b=>b.statut==='termine' && !b.donneesEffacees).forEach(b=>{ const fin=(b.fin&&(b.fin.remiseCles||b.fin.date||b.fin.clotureLe))||''; if(!fin) return;
@@ -917,6 +935,44 @@ function aPiece(bail, cats){ return (STATE.pieces||[]).some(p=>cats.includes(p.c
 function bailSuiviSansEntree(bail){ return !!(bail.suiviDepuis || bail.reprisV1 || bail.express); }
 function edlEntreeManquant(bail){ return !!bail && ['actif','preavis'].includes(bail.statut) && !bailSuiviSansEntree(bail) && !bail.edlHors && !!bail.dateDebut && bail.dateDebut<=todayISO()
   && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='etat_lieux_entree') && !aPiece(bail, ['edl']); }
+function cautionManquante(bail){ return !!bail && ['actif','preavis'].includes(bail.statut) && !bailSuiviSansEntree(bail) && (bail.garants||[]).some(g=>g.type==='personne') && !bail.cautionHors
+  && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='acte_caution') && !aPiece(bail, ['caution']); }
+function visaleAVerifier(bail){ const v=(bail.garants||[]).find(g=>g.type==='visale'); return !!v && ['actif','preavis'].includes(bail.statut) && !bailSuiviSansEntree(bail) && !v.contratSigne && !v.sansContrat; }
 function contratManquant(bail){ return !!bail && !bailSuiviSansEntree(bail) && !bail.contratHors && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='contrat_bail') && !aPiece(bail, ['bail']); }
 /* B11 — étapes sans lesquelles le parcours reste affiché */
 const ETAPES_ESSENTIELLES=['caution','edl','signature','assurance','argent'];
+
+/* C2 (2.16.0) — corriger une erreur de saisie sur un bail déjà en cours (pas un avenant : le bail signé
+   prévoit déjà ces valeurs). Met à jour le bail et sa première ligne de loyer, refait les documents pas
+   encore envoyés et liste ceux déjà partis (à rectifier auprès du locataire). */
+const CHAMPS_CORRECTION=['loyerHC','charges','chargesType','depot','dateDebut','jourPaiement'];
+function appliquerCorrectionSaisie(bail, v){
+  const avant={}, apres={};
+  CHAMPS_CORRECTION.forEach(k=>{ if(!(k in v)) return; let n=v[k];
+    if(['loyerHC','charges','depot'].includes(k)) n=num(n);
+    if(k==='jourPaiement') n=Math.min(28, Math.max(1, num(n)||1));
+    if(String(bail[k]??'')!==String(n??'')){ avant[k]=bail[k]; apres[k]=n; } });
+  if(!Object.keys(apres).length) return {avant, apres, refaits:[], envoyes:[]};
+  const ancienDebut=bail.dateDebut;
+  Object.assign(bail, apres);
+  const h=(bail.historiqueLoyer||[]).slice().sort((a,b)=>String(a.du).localeCompare(String(b.du)))[0];
+  if(h){ if('loyerHC' in apres) h.loyerHC=apres.loyerHC; if('charges' in apres) h.charges=apres.charges;
+    if('dateDebut' in apres && (h.du===ancienDebut || h.du<apres.dateDebut)) h.du=apres.dateDebut; }
+  if('dateDebut' in apres && bail.suiviDepuis && bail.suiviDepuis<apres.dateDebut) bail.suiviDepuis=apres.dateDebut;
+  bail.corrections=(bail.corrections||[]).concat([{date:todayISO(), avant, apres}]);
+  const refaits=[], envoyes=[];
+  STATE.docs.filter(d=>d.bailId===bail.id).forEach(d=>{
+    const parti=(d.envois||[]).some(e=>['mail','lrar','simple','main','cj','print','pdf'].includes(e.canal));
+    if(parti){ envoyes.push(d); return; }
+    const def=DOCS[d.type]; if(!def||!def.gen||!d.html) return;
+    try{ const x=ctxBail(bail.id); x._ref=d.ref; d.html=def.gen(x, d.data||{}); refaits.push(d); }catch(e){ console.error(e); }
+  });
+  return {avant, apres, refaits, envoyes};
+}
+/* C5 (2.16.0) — impayé « en retard » : une échéance n'est comptée qu'après 3 jours de grâce (virement en route) */
+function impayeEnRetard(bail){
+  const c=compteLocatif(bail); if(!(c.soldeLocataire>0.005)) return 0;
+  const lim=addDays(todayISO(), -3);
+  const recent=c.lignes.filter(l=>l.kind==='loyer' && l.due && l.due>lim && l.due<=todayISO()).reduce((s,l)=>s+num(l.montant),0);
+  return r2(Math.max(0, c.soldeLocataire-recent));
+}

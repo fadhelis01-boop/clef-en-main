@@ -368,3 +368,8 @@ details.alert-plus>summary{cursor:pointer;list-style:revert} details.alert-plus>
 .okc{color:var(--ok);font-weight:600}
 .infobox.ok{background:#E7F4EC;color:#1E5233}
 .mlrow .lmain{display:flex;flex-direction:column;gap:2px}.mlmissbox{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:6px}.mlmissbox .field{margin:0;min-width:220px}
+/* 2.16.0 — signature au doigt de l'état des lieux */
+.sigpads{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:8px 0 14px}
+.sigpad{border:1.5px dashed var(--line);border-radius:12px;padding:8px;background:#fff}
+.sigpadl{font-size:13.5px;font-weight:600;margin-bottom:4px}
+.sigpad canvas{width:100%;height:auto;aspect-ratio:14/5;background:#FBFBF8;border-radius:8px;display:block;touch-action:none;cursor:crosshair}

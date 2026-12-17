@@ -87,6 +87,26 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.16.0 : premier bail, les angles morts (17 décembre 2026)
+
+Corrections tirées du troisième audit « propriétaire débutant » (fichier `AUDIT-2026-12-17-debutant-3.md`).
+
+- **Bail qui vient d'être signé** : l'assistant demande s'il a été signé il y a moins de 2 mois (ou si le locataire n'est pas encore entré). Si oui, les loyers sont suivis dès l'entrée, sans « reprise », et l'appli guide l'entrée : état des lieux, dépôt de garantie, assurance, scans du bail signé et de l'acte de caution (nouvelle catégorie du coffre-fort « Acte de cautionnement signé »).
+- **Corriger une erreur de saisie** (fiche du bail) : loyer, charges, dépôt, date d'effet ou jour de paiement mal saisis. La première ligne de loyer suit, les documents pas encore envoyés sont refaits et ceux déjà partis sont listés. Ce n'est pas un avenant : ce qui a été signé ne change pas.
+- **Diagnostics avant la signature** : plomb (avant 1949), amiante (avant juillet 1997), électricité et gaz (installations de plus de 15 ans) sont désormais vérifiés avec le DPE et l'ERP. Le récépissé des annexes ne liste plus que les diagnostics qui concernent le logement.
+- **Visale** : numéro de visa obligatoire, et case « contrat de cautionnement Visale signé avant le bail ». Signé après, il ne couvre pas. Bouton « Visale » sur la fiche du bail.
+- **Premier loyer** : il est dû au jour prévu par le bail, plus à la date d'entrée. Un loyer n'apparaît plus « impayé » sur l'accueil avant 3 jours de retard, et la déclaration Visale ou GLI n'est proposée qu'après 10 jours ou une relance.
+- **État des lieux signé au doigt** : bailleur et chaque locataire signent sur l'écran, à la fin de l'état des lieux ; les signatures (avec l'heure) figurent sur le PDF.
+- **Caution** : la mention est « apposée par la caution elle-même », à la main ou par signature électronique (article 2297 du Code civil). Un exemplaire du bail lui est remis (article 22-1).
+- **Permis de louer** : la question devient Oui / Non / Je ne sais pas, et reste à vérifier avant la signature tant qu'elle n'a pas de réponse.
+- **Assurance** : l'attestation manquante passe en priorité après l'entrée, puis en urgent après 30 jours, avec les deux suites possibles (article 7 g). L'assurance PNO en copropriété passe aussi en priorité une fois le bail signé.
+- **Fiche du bail allégée** : « Dossier pour l'avocat » et « Décision du juge » n'apparaissent qu'en cas d'impayé, de procédure ou de départ. La date de la première révision possible est affichée même avant la publication de l'indice.
+- **CFE** : plus de rappel de paiement l'année du début de la location meublée (rien n'est dû cette année-là).
+- **Accueil** : un bail dont l'entrée n'a pas eu lieu affiche « Pas encore entré » et la date d'entrée, sans bouton Quittance.
+- **Faire signer le bail ou l'acte de caution** : la fenêtre du document explique comment signer (originaux paraphés, ou signature électronique) et propose « Le bail est signé ». Les choix « Signifié » et « Par courrier » n'y apparaissent plus.
+- **État des lieux d'un studio** : entrée, pièce principale, coin cuisine, salle d'eau, WC (plus de « chambre » fictive).
+- **Prélèvement** : rappel qu'il faut un identifiant de créancier SEPA et un mandat ; le virement permanent est plus simple.
+
 ## Nouveautés 2.15.0 : avis d'échéance et quittances par e-mail (16 décembre 2026)
 
 - **Loyers › « 📧 Avis et quittances par e-mail »** : la liste des locataires du mois, avec pour chacun la lettre conseillée et les pièces à joindre. On peut changer de mois, noter une adresse e-mail manquante ou choisir « Sur papier » pour un bail.

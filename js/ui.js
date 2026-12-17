@@ -69,7 +69,7 @@ function scrAccueil(m){
   if(!STATE.bailleurs.length && !STATE.biens.length && !STATE.fiches.length){ return scrBienvenue(m); }
   const baux=bauxEnCours();
   let attendu=0, recu=0, impTot=0;
-  const rows=baux.map(b=>{ const l=etatMois(b, mk); const c=compteLocatif(b); if(l){ attendu+=l.montant; recu+=l.paye; } if(c.soldeLocataire>0) impTot+=c.soldeLocataire; return {b, l, c}; });
+  const rows=baux.map(b=>{ const l=b.dateDebut&&b.dateDebut>monthLast(mk)?null:etatMois(b, mk); const c=compteLocatif(b); if(l){ attendu+=l.montant; recu+=l.paye; } const ret=impayeEnRetard(b); if(ret>0) impTot+=ret; return {b, l, c}; });
   const alerts=computeAlerts();
   const urg=alerts.filter(a=>a.niv===1).length;
   m.innerHTML = head('Bonjour'+(STATE.bailleurs[0]&&STATE.bailleurs[0].prenom?' '+esc(STATE.bailleurs[0].prenom):''), fdate(t).replace(/^./,c=>c.toUpperCase())) + bandeauInstallation() + bandeauCopie() + accueilParcoursHtml() + `
@@ -82,10 +82,10 @@ function scrAccueil(m){
       ${alerts.length? alertesGroupees(alerts) : `<div class="card empty small"><div class="ic">✅</div><p>Rien d'urgent. Tout est en ordre.</p></div>`}
     </section>
     ${rows.length?`<section><h2 class="sect">Ce mois-ci</h2><div class="card list">
-      ${rows.map(({b,l,c})=>{ const bien=bienDe(b); const et=l?l.etat:'avenir';
-        return `<div class="lrow"><div class="lmain" onclick="go('bien',{id:'${bien.id}',tab:'loyers'})"><b>${esc(nomsLocataires(b))}</b><span>${esc(nomBien(bien))}</span></div>
-          <div class="lamt">${l?eur(l.montant):'—'}</div><div>${etatPill(et)}</div>
-          <div class="lact">${et!=='paye'&&l?`<button class="btn btn-sm btn-teal" onclick="quickEncaisser('${b.id}','${mk}')">Encaissé</button>`:`<button class="btn btn-sm btn-ghost" onclick="openDoc('quittance','${b.id}',{mois:'${mk}'})">Quittance</button>`}</div></div>`; }).join('')}
+      ${rows.map(({b,l,c})=>{ const bien=bienDe(b); const pasEntre=b.dateDebut&&b.dateDebut>t; let et=l?l.etat:'avenir'; if(et==='impaye'&&l&&l.due&&diffDays(l.due,t)<3) et='avenir';
+        return `<div class="lrow"><div class="lmain" onclick="go('bien',{id:'${bien.id}',tab:'loyers'})"><b>${esc(nomsLocataires(b))}</b><span>${esc(nomBien(bien))}${pasEntre?' · entrée prévue le '+fdate(b.dateDebut):''}</span></div>
+          <div class="lamt">${l?eur(l.montant):'—'}</div><div>${l?etatPill(et):pill('Pas encore entré','grey')}</div>
+          <div class="lact">${!l?'':et!=='paye'?`<button class="btn btn-sm btn-teal" onclick="quickEncaisser('${b.id}','${mk}')">Encaissé</button>`:`<button class="btn btn-sm btn-ghost" onclick="openDoc('quittance','${b.id}',{mois:'${mk}'})">Quittance</button>`}</div></div>`; }).join('')}
     </div></section>`:''}
     <section><h2 class="sect">Raccourcis</h2><div class="grid3">
       ${tile('amber','⚡','Courrier rapide','Quittance, relance, avis, attestation… sans enregistrer de logement.', "openExpress()")}
@@ -189,14 +189,14 @@ function tabLocation(a, bien, bail){
         <dt>Garant(s)</dt><dd>${(bail.garants||[]).map(g=>g.type==='visale'?'Visale'+(g.visa?' n° '+esc(g.visa):''):esc(nomPersonne(g)||g.libelle||'—')).join(', ')||'Aucun'}</dd>
         <dt>Assurance du locataire</dt><dd>${bail.assuranceEcheance?(bail.assuranceEcheance<todayISO()?'<span class="neg">Expirée le '+fdate(bail.assuranceEcheance)+'</span>':'Valable jusqu\'au '+fdate(bail.assuranceEcheance)):'<span class="neg">Non fournie</span>'} <button class="linkbtn" onclick="openAssurance('${bail.id}')">mettre à jour</button></dd>
         ${(bail.locatairesSortis||[]).length?`<dt>Colocataire(s) sorti(s)</dt><dd>${bail.locatairesSortis.map(s=>esc(nomPersonne(s))+' — parti le '+fdate(s.sortiLe)+(s.solidariteJusquau>=todayISO()?`<br><small>Reste solidaire des loyers jusqu'au ${fdate(s.solidariteJusquau)}</small>`:'')).join('<br>')}</dd>`:''}
-      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}<button class="btn btn-ghost btn-sm" onclick="exporterDonneesLocataire('${bail.id}')" title="Droit d\'accès du locataire (RGPD)">Données du locataire</button>${bail.statut!=='brouillon'?`<button class="btn btn-ghost btn-sm" onclick="openDossierAvocat('${bail.id}')" title="Note de synthèse, bordereau de pièces numérotées et dossier complet pour l\'avocat, le commissaire de justice ou le tribunal">Dossier pour l\'avocat</button>${bail.fin&&bail.fin.date&&(departAConfirmer(bail)||bail.maintien)?`<button class="btn btn-ghost btn-sm" onclick="openDepart('${bail.id}')">Départ du locataire</button>`:''}${bail.procedure||compteLocatif(bail).detteClause>0?`<button class="btn btn-ghost btn-sm" onclick="openProcedure('${bail.id}')">Suivi de la procédure</button>`:''}<button class="btn btn-ghost btn-sm" onclick="openJugement('${bail.id}')">${bail.jugement?'Décision du juge (modifier)':'Décision du juge'}</button>`:''}</div></div>
+      </dl><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="editBail('${bail.id}')">Modifier les informations</button>${bail.statut!=='brouillon'&&!bail.express?`<button class="btn btn-ghost btn-sm" onclick="corrigerSaisie('${bail.id}')" title="Loyer, charges, dépôt ou date mal saisis dans l'appli">Corriger une erreur de saisie</button>`:''}${(bail.garants||[]).some(g=>g.type==='visale')?`<button class="btn btn-ghost btn-sm" onclick="openVisale('${bail.id}')">Visale</button>`:''}${x.locs.length>=2&&['actif','preavis'].includes(bail.statut)?`<button class="btn btn-ghost btn-sm" onclick="openDepartColoc('${bail.id}')">Un colocataire part</button>`:''}<button class="btn btn-ghost btn-sm" onclick="exporterDonneesLocataire('${bail.id}')" title="Droit d\'accès du locataire (RGPD)">Données du locataire</button>${bail.statut!=='brouillon'&&contentieuxPossible(bail)?`<button class="btn btn-ghost btn-sm" onclick="openDossierAvocat('${bail.id}')" title="Note de synthèse, bordereau de pièces numérotées et dossier complet pour l\'avocat, le commissaire de justice ou le tribunal">Dossier pour l\'avocat</button>${bail.fin&&bail.fin.date&&(departAConfirmer(bail)||bail.maintien)?`<button class="btn btn-ghost btn-sm" onclick="openDepart('${bail.id}')">Départ du locataire</button>`:''}${bail.procedure||compteLocatif(bail).detteClause>0?`<button class="btn btn-ghost btn-sm" onclick="openProcedure('${bail.id}')">Suivi de la procédure</button>`:''}${contentieuxPossible(bail)?`<button class="btn btn-ghost btn-sm" onclick="openJugement('${bail.id}')">${bail.jugement?'Décision du juge (modifier)':'Décision du juge'}</button>`:''}`:''}</div></div>
       <div class="card"><h3>L'argent</h3><dl class="dl">
         <dt>Loyer hors charges</dt><dd>${eur(l.loyerHC)}</dd>
         <dt>${bail.chargesType==='forfait'?'Forfait de charges':'Provision pour charges'}</dt><dd>${eur(l.charges)}</dd>
         <dt>Total mensuel</dt><dd><b>${eur(l.loyerHC+l.charges)}</b> — le ${esc(bail.jourPaiement||1)} du mois</dd>
         <dt>Dépôt de garantie</dt><dd>${eur(bail.depot)}${num(bail.depot)>0&&bail.statut!=='brouillon'?(depotRecu(bail)?' · reçu le '+fdate(depotRecu(bail).date)+' <button class="linkbtn" onclick="openDepot(\''+bail.id+'\')">modifier</button>':' · <button class="linkbtn" onclick="openDepot(\''+bail.id+'\')">noter sa réception</button>'):''}</dd>
         <dt>Solde du compte</dt><dd>${c.cafAttendue>0.01?`<small>Aide CAF/MSA attendue : ${eur(c.cafAttendue)}</small><br>`:''}${c.soldeLocataire>0.01?`<span class="neg">${eur(c.soldeLocataire)} dus par le locataire</span>`:c.solde>0.01?'<span class="pos">Part du locataire réglée</span>':c.solde>0.01?`<span class="neg">${eur(c.solde)} dus</span>`:c.solde<-0.01?`<span class="pos">${eur(-c.solde)} d'avance</span>`:'<span class="pos">À jour</span>'}</dd>
-        <dt>Révision IRL</dt><dd>${rv.possible?(rv.dejaFaite?'Faite cette année':(rv.publie?`Possible ${rv.enRetard?'dès maintenant':'le '+fdate(rv.anniversaire)} : ${eur(rv.nouveau)}`:'Prochain indice pas encore publié')):esc(rv.raison)} <button class="linkbtn" onclick="openGuide('revision')">comment ?</button></dd>
+        <dt>Révision IRL</dt><dd>${rv.possible?(rv.dejaFaite?'Faite cette année':(rv.publie?`Possible ${rv.enRetard?'dès maintenant':'le '+fdate(rv.anniversaire)} : ${eur(rv.nouveau)}`:'Possible le '+fdate(rv.anniversaire)+' (indice pas encore publié)')):esc(rv.raison)} <button class="linkbtn" onclick="openGuide('revision')">comment ?</button></dd>
       </dl><div class="btnrow"><button class="btn btn-teal btn-sm" onclick="openPaiement('${bail.id}')">Encaisser</button><button class="btn btn-ghost btn-sm" onclick="go('bien',{id:'${bien.id}',tab:'loyers'})">Compte détaillé</button></div></div>
     </div>
     ${bail.statut!=='brouillon'?pc:''}
@@ -830,3 +830,35 @@ function openDepot(bailId){
       if(!noterDepot(b, v)){ erreurForm('Le montant dépasse celui du paiement choisi.', 'montant'); return false; }
       toast('Dépôt de garantie noté.'); refresh(); }}]});
 }
+
+/* C2 (2.16.0) — corriger une erreur de saisie sur un bail en cours */
+function corrigerSaisie(bailId){
+  const b=byId('baux',bailId); if(!b) return;
+  const m=openModal({title:'Corriger une erreur de saisie', wide:true, body:`<div class="infobox warn">À utiliser seulement si vous vous êtes trompé <b>en saisissant</b> le bail dans l'appli : le contrat signé prévoit déjà les bonnes valeurs. Pour changer ce qui a été signé (nouveau loyer, autres charges), il faut un <b>avenant</b> signé par tous, ou la révision annuelle.</div><form onsubmit="return false">${formHtml([
+    {n:'loyerHC', l:'Loyer hors charges (€)', t:'number', v:b.loyerHC, col:3}, {n:'charges', l:'Charges mensuelles (€)', t:'number', v:b.charges, col:3},
+    {n:'chargesType', l:'Les charges sont…', t:'select', v:b.chargesType, o:[['provision','Une provision régularisée'],['forfait','Un forfait']], col:3},
+    {n:'depot', l:'Dépôt de garantie (€)', t:'number', v:b.depot, col:3}, {n:'dateDebut', l:'Date de prise d\'effet', t:'date', v:b.dateDebut, col:3}, {n:'jourPaiement', l:'Jour de paiement', t:'number', v:b.jourPaiement, col:3},
+    {n:'ok', t:'check', v:false, l:'Je confirme qu\'il s\'agit d\'une erreur de saisie : le bail signé prévoit bien ces valeurs.'}])}</form>`,
+    actions:[{label:'Annuler'},{label:'Corriger', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
+      if(!v.ok){ erreurForm('Cochez la case de confirmation.', 'ok'); return false; }
+      if(!(num(v.loyerHC)>0)){ erreurForm('Indiquez le loyer.', 'loyerHC'); return false; }
+      if(!v.dateDebut){ erreurForm('Indiquez la date de prise d\'effet.', 'dateDebut'); return false; }
+      delete v.ok; const r=appliquerCorrectionSaisie(b, v);
+      if(!Object.keys(r.apres).length){ toast('Rien n\'a changé.'); return; }
+      upsert('baux', b); r.refaits.forEach(d=>upsert('docs', d)); refresh();
+      if(r.envoyes.length) openModal({title:'Correction enregistrée', body:`<p>${plural(r.refaits.length,'document non envoyé a été refait','documents non envoyés ont été refaits')} avec les bonnes valeurs.</p><div class="infobox warn"><b>${plural(r.envoyes.length,'document est déjà parti','documents sont déjà partis')}</b> avec les anciennes valeurs :<ul>${r.envoyes.map(d=>'<li>'+esc((DOCS[d.type]||{l:d.type}).l)+((d.data||{}).mois?' — '+esc(monthLabel((d.data||{}).mois)):'')+' (créé le '+fdate(d.createdAt)+')</li>').join('')}</ul>Prévenez le locataire et, si besoin, envoyez-lui un document corrigé (refaites-le depuis l'onglet Courriers).</div>`, actions:[{label:'Compris', cls:'btn-teal'}]});
+      else toast('Correction enregistrée'+(r.refaits.length?' ; '+plural(r.refaits.length,'document refait','documents refaits'):'')+'.'); }}]});
+}
+/* C4 (2.16.0) — Visale : visa et contrat de cautionnement signé avant le bail */
+function openVisale(bailId){
+  const b=byId('baux',bailId); if(!b) return; const g=(b.garants||[]).find(x=>x.type==='visale'); if(!g) return;
+  openModal({title:'Garantie Visale', body:`<p class="small">Le locataire obtient son visa sur visale.fr. Vous, bailleur, créez votre espace sur visale.fr, acceptez ce visa et <b>signez en ligne le contrat de cautionnement Visale avant de signer le bail</b>. Signé après le bail, il ne vous couvre pas. Le visa doit être valide à la signature du bail.</p><form onsubmit="return false">${formHtml([
+    {n:'visa', l:'N° de visa', t:'text', v:g.visa||'', col:2}, {n:'contratLe', l:'Contrat de cautionnement Visale signé le', t:'date', v:g.contratSigne||'', col:2},
+    {n:'i', t:'info', l:'<a href="https://www.visale.fr/" target="_blank" rel="noopener">Ouvrir visale.fr</a>'}])}</form>`,
+    actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
+      if(v.contratLe && b.dateSignature && v.contratLe>b.dateSignature && b.statut!=='brouillon') toast('Attention : un contrat Visale signé après le bail ne couvre pas les impayés. Contactez Visale.', 8000);
+      g.visa=String(v.visa||'').trim(); g.contratSigne=v.contratLe||''; upsert('baux', b); refresh(); }}]});
+}
+
+/* C10 (2.16.0) — outils contentieux seulement quand ils servent */
+function contentieuxPossible(bail){ return !!(bail.procedure || bail.jugement || (bail.fin&&bail.fin.date&&bail.statut!=='actif') || compteLocatif(bail).soldeLocataire>0.01 || STATE.docs.some(d=>d.bailId===bail.id && ['mise_en_demeure','commandement','mandat_commissaire','manquement','troubles_voisinage'].includes(d.type))); }

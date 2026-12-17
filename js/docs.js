@@ -150,6 +150,17 @@ function detailChargesHtml(bail, montantCharges){
 function detteLoc(c){ const v=c.reclamable!==undefined?c.reclamable:c.soldeLocataire; return v>0.005 ? v : ''; }
 function detteClauseLoc(c){ return c.detteClause>0.005 ? c.detteClause : ''; }
 function horsCaf(bail){ const c=compteLocatif(bail); return c.cafAttendue>0.01 ? ', hors '+eur(c.cafAttendue)+' d\'aide au logement attendue, versée directement au bailleur par la CAF/MSA' : ''; }
+/* C3 — diagnostics à remettre selon le logement (année de construction, installations) */
+function annexesDiagnostics(bien, bail){
+  const an=num(bien.anneeConstruction), dg=bien.diagnostics||{}, pc=bien.parcours||{}, ref=+String((bail&&(bail.dateSignature||bail.dateDebut))||todayISO()).slice(0,4), out=[];
+  if(dg.crep || !an || an<1949) out.push('Constat de risque d\'exposition au plomb (CREP)'+(an?'':' (si l\'immeuble date d\'avant 1949)'));
+  if(dg.elec || (!pc.elecRecent && (!an || an<=ref-15))) out.push('État de l\'installation intérieure d\'électricité'+(dg.elec||an?'':' (si elle a plus de 15 ans)'));
+  if(dg.gaz || (/gaz/i.test(bien.chauffageDetail||'') && !pc.pasDeGaz)) out.push('État de l\'installation intérieure de gaz');
+  if(dg.bruit) out.push('Diagnostic bruit (zone de bruit d\'aérodrome)');
+  if(dg.amiante || (an && an<1997)) out.push('Repérage amiante des parties privatives (DAPP) : tenu à disposition');
+  if(bien.permisLouer) out.push('Autorisation ou récépissé de déclaration de mise en location (permis de louer)');
+  return out;
+}
 function deMois(mk){ const m=monthLabel(mk); return (/^[aeiouyéèêàâîôûh]/i.test(m)?'d\'':'de ')+m; }
 function avisCalc(x,d){ const l=etatMois(x.bail,d.mois)||echeancesBail(x.bail, monthLast(d.mois)).find(e=>e.key===d.mois)||{};
   const c=compteLocatif(x.bail, addDays(l.due||monthFirst(d.mois),-1)); const apl=x.bail.aplTiersPayant ? num(x.bail.aplMontant) : 0;
@@ -356,7 +367,7 @@ function genCaution(x, d){
   <p class="cadre">« Je m'engage en qualité de caution à payer au bailleur, ${esc(nomBailleur(x.bl))}, ce que lui doit ${esc(garanti)} en cas de défaillance de sa part, dans la limite de la somme de ${eurosEnLettres(d.plafond)} (${eur(d.plafond)}) couvrant le paiement du principal et des accessoires, ${indet?'pour une durée indéterminée':'jusqu\'au '+fdate(d.dateFin)}.${d.solidaire!==false?' Je reconnais ne pouvoir exiger du bailleur qu\'il poursuive d\'abord le locataire ou qu\'il divise ses poursuites entre les cautions.':''} »</p>
   ${x.bien.gli?'<p class="small"><b>Rappel :</b> un bailleur assuré contre les loyers impayés ne peut exiger de caution, sauf si le locataire est étudiant ou apprenti.</p>':''}
   <p>Fait à ${esc(villeSignature(x))}, le ${fdate(d.date||todayISO())}, en deux exemplaires.</p>
-  <div class="sigrow"><div class="sigbox">La caution<div class="line">Mention ci-dessus recopiée de sa main, puis signature</div></div><div class="sigbox">Le bailleur<div class="line">Signature</div></div></div>
+  <div class="sigrow"><div class="sigbox">La caution<div class="line">Mention ci-dessus apposée par la caution elle-même, puis signature</div></div><div class="sigbox">Le bailleur<div class="line">Signature</div></div></div>
   </div>`;
 }
 
@@ -410,7 +421,7 @@ function genEtatLieux(x, d, sens){
   ${sens==='sortie'&&entree?'<p class="small">Les lignes surlignées signalent un état différent de celui constaté à l\'entrée. Seules les dégradations imputables au locataire, au-delà de l\'usure normale (vétusté), peuvent être retenues sur le dépôt de garantie.</p>':''}
   ${sens==='entree'?'<p class="small">Le locataire peut demander à compléter cet état des lieux dans les 10 jours suivant son établissement, et, pour les éléments de chauffage, durant le premier mois de la période de chauffe.</p>':''}
   <div class="legal">Le présent état des lieux, établi en autant d'exemplaires que de parties, fait foi entre elles. ${d.photosAnnexe!==false?'Les photographies datées font partie intégrante du document.':''}</div>
-  <div class="sigrow"><div class="sigbox">Le bailleur<div class="line">Signature</div></div><div class="sigbox">Le(s) locataire(s)<div class="line">Signature</div></div></div>
+  ${edlSignaturesHtml(x, d)}
   </div>`;
 }
 
@@ -540,7 +551,7 @@ const DOCS = {
     mail:x=>({o:'Acte de cautionnement — location '+adresseBien(x.bien,true), c:`Bonjour,\n\nVous avez accepté de vous porter caution pour ${nomsLocataires(x.bail)}. Vous trouverez ci-joint l'acte de cautionnement ainsi que le contrat de location.\n\nMerci de recopier vous-même, à la main, la mention encadrée (elle est obligatoire pour que votre engagement soit valable), de signer et de me retourner un exemplaire.\n\nBien cordialement,\n${nomBailleur(x.bl)}`}) },
   remise_annexes: { l:'Récépissé de remise des annexes', g:'entree', ic:'🗂️', envoi:'main', d:'Preuve que le locataire a reçu diagnostics, notice et clés.',
     f:(x)=>[ {n:'date', l:'Date', t:'date', v:x.bail.dateDebut||todayISO(), col:2}, {n:'cles', l:'Clés remises', t:'text', v:'2 clés de la porte d\'entrée, 1 badge, 1 clé de boîte aux lettres', col:2},
-      {n:'items', l:'Documents remis (un par ligne)', t:'textarea', rows:7, v:['Contrat de location','Notice d\'information ('+(R('noticeInformation', x.bail.dateSignature||x.bail.dateDebut||todayISO())||'arrêté du 29 mai 2015')+')','Diagnostic de performance énergétique (DPE)','État des risques et pollutions (ERP)','Constat de risque d\'exposition au plomb (si avant 1949)','États des installations électricité / gaz (si plus de 15 ans)','État des lieux d\'entrée'+(estMeuble(x.bail)?' et inventaire':''),(x.bien.regime==='copro'?'Extraits du règlement de copropriété':'')].filter(Boolean).join('\n')} ],
+      {n:'items', l:'Documents remis (un par ligne)', t:'textarea', rows:7, v:['Contrat de location','Notice d\'information ('+(R('noticeInformation', x.bail.dateSignature||x.bail.dateDebut||todayISO())||'arrêté du 29 mai 2015')+')','Diagnostic de performance énergétique (DPE)','État des risques et pollutions (ERP)', ...annexesDiagnostics(x.bien, x.bail),'État des lieux d\'entrée'+(estMeuble(x.bail)?' et inventaire':''),(x.bien.regime==='copro'?'Extraits du règlement de copropriété':'')].filter(Boolean).join('\n')} ],
     gen:genRemiseAnnexes },
   lettre_bienvenue: { l:'Lettre d\'accueil du locataire', g:'entree', ic:'👋', envoi:'mail', d:'Informations pratiques : paiement, contacts, assurance, compteurs, urgences.',
     f:(x)=>[ {n:'urgences', l:'Contacts utiles (syndic, plombier, gardien…)', t:'textarea', v:x.bien.contacts||''}, {n:'infos', l:'Informations pratiques (poubelles, chauffage, parking…)', t:'textarea', v:''} ],
@@ -1140,4 +1151,12 @@ function noteAvocatHtml(x, c){
       ${cautionsColocARefaire(b).length?'<li>Acte de cautionnement en colocation sans colocataire désigné : nullité possible (article 8-1 VI de la loi du 6 juillet 1989).</li>':''}
       ${b.chargesType!=='forfait'&&typeof exercicesARegulariser==='function'&&exercicesARegulariser(b).length?'<li>Charges : '+plural(exercicesARegulariser(b).length,'exercice')+' non régularisé'+(exercicesARegulariser(b).length>1?'s':'')+' ; provisions contestables.</li>':''}
       <li>Assignation notifiée au préfet au moins six semaines avant l'audience ; bailleur personne morale (hors SCI familiale) : CCAPEX saisie deux mois avant.</li></ul></div>`;
+}
+
+/* C6 (2.16.0) — cadres de signature de l'état des lieux, avec les signatures tracées sur place */
+function edlSignaturesHtml(x, d){
+  const sg=d.signatures||{}, le=d.signesLe||{};
+  const cadre=(k, titre)=>`<div class="sigbox">${esc(titre)}<div class="line">${sg[k]?`<img src="${sg[k]}" alt="Signature" style="max-width:100%;height:70px;object-fit:contain"><br><span class="small">Signé sur place${le[k]?' le '+fdate(jourLocal(le[k]))+' à '+new Date(le[k]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''}</span>`:'Signature'}</div></div>`;
+  if(!Object.keys(sg).length) return `<div class="sigrow"><div class="sigbox">Le bailleur<div class="line">Signature</div></div><div class="sigbox">Le(s) locataire(s)<div class="line">Signature</div></div></div>`;
+  return `<div class="sigrow multi">${cadre('bailleur','Le bailleur')}${(x.locs||[]).map((l,i)=>cadre('loc'+i, 'Le locataire '+nomPersonne(l))).join('')}</div>`;
 }

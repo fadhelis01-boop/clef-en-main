@@ -157,6 +157,7 @@ async function openEnvoi(docId){
   const mailTpl = habillerMail(x, mailTpl0, {pj:def.l, ref:doc.ref});
   const destMail = doc.data && doc.data.destEmail || (x.locs.concat(doc.data && doc.data.copieSortis && typeof solidairesSortis==='function' ? solidairesSortis(x.bail) : []).map(l=>l.email).filter(Boolean).join(','));
   const conseil = (doc.data&&doc.data.envoi) || def.envoi || 'mail';
+  const aSigner=['contrat_bail','acte_caution'].includes(doc.type);
   const noms=destinatairesDoc(doc); const multi=noms.length>1; const nonRecl=!doc.recuLe && (doc.envois||[]).some(e=>e.canal==='nonreclame');
   const journal = (doc.envois||[]).map(e=>`<li>${fdateCourt(jourLocal(e.date))} — ${esc({mail:'E-mail',lrar:'Recommandé AR',simple:'Courrier simple',main:'Remis en main propre',pdf:'PDF téléchargé',print:'Imprimé',cj:'Signifié par commissaire de justice',recu:'Réception',nonreclame:'Pli non réclamé'}[e.canal]||e.canal)}${e.detail?' : '+esc(e.detail):''}</li>`).join('');
   const m=openModal({ title: def.ic+' '+def.l, wide:true, body:`
@@ -167,10 +168,16 @@ async function openEnvoi(docId){
       <button class="sendtile" data-s="print"><span>🖨️</span><b>Imprimer</b><small>ou « Enregistrer en PDF »</small></button>
       <button class="sendtile" data-s="pdf"><span>📄</span><b>PDF</b><small>Télécharger le fichier</small></button>
       <button class="sendtile" data-s="mail"><span>📧</span><b>Par e-mail</b><small>${isMobile()?'Avec le PDF en pièce jointe':'Ouvre votre messagerie'}</small></button>
-      <button class="sendtile" data-s="poste"><span>📮</span><b>Par courrier</b><small>Simple ou recommandé</small></button>
+      ${aSigner?'':`<button class="sendtile" data-s="poste"><span>📮</span><b>Par courrier</b><small>Simple ou recommandé</small></button>
       <button class="sendtile" data-s="main"><span>✋</span><b>En main propre</b><small>Contre signature</small></button>
-      <button class="sendtile" data-s="cj"><span>⚖️</span><b>Signifié</b><small>Par commissaire de justice</small></button>
+      <button class="sendtile" data-s="cj"><span>⚖️</span><b>Signifié</b><small>Par commissaire de justice</small></button>`}
     </div>
+    ${aSigner?`<div class="infobox ok" id="signBox"><b>Faire signer ${doc.type==='acte_caution'?'l\'acte de cautionnement':'le bail'}</b><ul>
+      <li><b>Sur papier</b> : imprimez ${doc.type==='acte_caution'?'deux exemplaires (un pour la caution, un pour vous)':'un exemplaire par signataire (bailleur et chaque locataire) avec les annexes'} ; chacun paraphe chaque page et signe la dernière${doc.type==='acte_caution'?' ; la caution écrit elle-même la mention encadrée avant de signer':' en précédant sa signature de « Lu et approuvé »'}.</li>
+      <li><b>À distance</b> : envoyez le PDF à un service de signature électronique (Yousign, Docusign…)${doc.type==='acte_caution'?' : la caution y appose elle-même la mention':''}. Un simple e-mail ou un PDF annoté ne vaut pas signature.</li>
+      ${doc.type==='acte_caution'?'<li>Remettez à la caution un exemplaire du bail signé (article 22-1 de la loi du 6 juillet 1989).</li>':''}
+      <li>Rangez ensuite l\'exemplaire signé (scan ou PDF signé) dans le coffre-fort.</li></ul>
+      ${doc.type==='contrat_bail'&&x.bail.statut==='brouillon'?`<div class="btnrow"><button class="btn btn-teal btn-sm" id="sgDone">Le bail est signé</button></div>`:''}</div>`:''}
     ${lettreAncienne(doc)?`<div class="infobox warn" id="dateBox">Cette lettre est datée du ${fdate(doc.createdAt)} et n'a pas encore été envoyée. Une lettre datée bien avant son envoi affaiblit votre dossier (délais annoncés, montants). <button class="btn btn-sm btn-teal" id="reDate">Mettre la lettre à la date du jour</button><br><span class="small">Vérifiez ensuite le montant : il reste celui saisi à la création.</span></div>`:''}
     <div id="sendPanel"></div>
     ${def.recu&&!x.bail.express?`<div class="card" id="recuBox"><h3>Réception ${multi?'par chaque destinataire':'par le locataire'}</h3>${doc.recuLe?`<p>Reçu le <b>${fdate(doc.recuLe)}</b>${multi?' (dernière réception)':''}.</p>`:`<p class="small">${def.recuAide||'Le délai se compte à partir de la <b>réception</b> : date de signature de l\'avis de réception, de la signification par le commissaire de justice ou de la remise en main propre. Le bail ne passe en préavis qu\'une fois cette date notée.'}${multi?' Chaque destinataire a son propre exemplaire : le délai court de la <b>dernière</b> réception.':''}</p>
@@ -180,6 +187,7 @@ async function openEnvoi(docId){
     ${journal?`<h3 class="fsect">Historique des envois</h3><ul class="journal">${journal}</ul>`:''}
     ${(doc.envois||[]).some(e=>['lrar','cj','main','simple'].includes(e.canal))?`<div class="card" id="pjBox"><h3>Preuve de l'envoi</h3><p class="small">Photographiez ou scannez l'avis de réception signé, la preuve de dépôt ou l'acte du commissaire de justice : il sera rangé avec la lettre et repris dans le dossier pour l'avocat.${preuvesJointes(doc).length?' <b>'+plural(preuvesJointes(doc).length,'preuve jointe','preuves jointes')+'.</b>':''}</p><label class="btn btn-ghost">Joindre l'avis de réception (photo ou PDF)<input type="file" id="pjAr" accept="image/*,application/pdf" multiple hidden></label></div>`:''}`});
   const panel=m.el.querySelector('#sendPanel');
+  const sgd=m.el.querySelector('#sgDone'); if(sgd) sgd.onclick=()=>{ m.close(); marquerSigne(doc.bailId); };
   const pja=m.el.querySelector('#pjAr'); if(pja) pja.onchange=async()=>{ if(!pja.files.length) return; await ajouterPieces(doc.bienId||x.bien.id, [...pja.files], 'preuve', doc.bailId, doc.id); m.close(); openEnvoi(doc.id); };
   const rd=m.el.querySelector('#reDate'); if(rd) rd.onclick=()=>{ try{ x._ref=doc.ref; doc.html=def.gen(x, doc.data||{}); doc.createdAt=todayISO(); upsert('docs', doc); toast('Lettre remise à la date du jour.'); m.close(); refresh(); openEnvoi(doc.id); }catch(e){ console.error(e); toast('Impossible de régénérer cette lettre.'); } };
   const rc=m.el.querySelector('#rcSave'); if(rc) rc.onclick=()=>{ const v=formValues(m.el.querySelector('#recuBox'));

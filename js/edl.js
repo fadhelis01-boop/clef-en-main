@@ -26,10 +26,12 @@ function edlInit(x, sens){
     d.cles=entree.data.cles||''; d.inventaire = entree.data.inventaire ? entree.data.inventaire.map(i=>Object.assign({}, i, {obs:'', entree:i.etat})) : null;
     d.nouvelleAdresse=(x.bail.fin||{}).adresseNouvelle||'';
   } else {
-    const ch=Math.max(1, num(x.bien.pieces)-1);
-    d.rooms=[edlRoom('entree'), edlRoom('sejour'), edlRoom('cuisine')];
-    for(let i=1;i<=ch;i++) d.rooms.push(edlRoom('chambre', ch>1?'Chambre '+i:'Chambre'));
-    d.rooms.push(edlRoom('sdb'), edlRoom('wc'));
+    const np=num(x.bien.pieces)||1, studio=/studio|chambre/i.test(x.bien.type||'') || np<=1;
+    if(studio){ d.rooms=[edlRoom('entree'), edlRoom('sejour', 'Pièce principale'), edlRoom('cuisine', 'Cuisine / coin cuisine'), edlRoom('sdb', 'Salle d\'eau'), edlRoom('wc')]; }
+    else { const ch=np-1;
+      d.rooms=[edlRoom('entree'), edlRoom('sejour'), edlRoom('cuisine')];
+      for(let i=1;i<=ch;i++) d.rooms.push(edlRoom('chambre', ch>1?'Chambre '+i:'Chambre'));
+      d.rooms.push(edlRoom('sdb'), edlRoom('wc')); }
     if(x.bien.annexes) d.rooms.push(edlRoom('annexe', 'Annexes : '+x.bien.annexes.slice(0,40)));
   }
   if(estMeuble(x.bail) && !d.inventaire) d.inventaire = (REG.equipementsMeuble||[]).map(l=>({label:l, qte:'1', etat:'Bon état', obs:''}));
@@ -63,7 +65,7 @@ async function openEDL(bailId, sens){
       sens==='sortie'?{n:'nouvelleAdresse', l:'Nouvelle adresse du locataire', t:'text', v:EDL.d.nouvelleAdresse||''}:null,
       {n:'observations', l:'Observations générales'+(sens==='sortie'?' / réserves':''), t:'textarea', v:EDL.d.observations},
       {n:'contradictoire', l:'Le locataire', t:'select', v:EDL.d.contradictoire||'present', o:[['present','est présent et signe'],['absent','est absent (ne s\'est pas présenté)'],['refus','est présent mais refuse de signer']], h:'S\'il est absent ou refuse de signer, cet état des lieux n\'est pas contradictoire : faites établir un constat par un commissaire de justice (courrier « Constat d\'état des lieux par commissaire de justice »).'}].filter(Boolean),'el2')}
-    </form>`,
+    </form><div id="edlSig"></div>`,
     actions:[
       {label:'Fermer (garder le brouillon)', onClick:()=>{ edlCollect(m.el); edlSaveDraft(); toast('Brouillon enregistré.'); }},
       {label:'👁️ Aperçu', onClick:(c,bg)=>{ edlCollect(bg); previewDoc(genEtatLieux(x, EDL.d, sens), 'Aperçu'); return false; }},
@@ -82,7 +84,7 @@ async function openEDL(bailId, sens){
         EDL=null; return true;
       }}
     ]});
-  edlRender(m.el);
+  edlRender(m.el); edlSignatures(m.el);
   m.el.querySelector('#edlAdd').onclick=async()=>{ edlCollect(m.el); const k=m.el.querySelector('#edlAddType').value; let name=null; if(k==='custom'){ name=await promptBox('Nouvelle pièce','Nom de la pièce','Bureau'); if(!name) return; } EDL.d.rooms.push(edlRoom(k==='custom'?'x':k, name)); edlRender(m.el); edlSaveDraftSoon(); };
   m.el.addEventListener('input', ()=>{ edlCollect(m.el); edlSaveDraftSoon(); });
   m.el.addEventListener('change', async e=>{
@@ -142,4 +144,24 @@ function edlCollect(root){
     if(p[0]==='obs' && EDL.d.rooms[+p[1]]) EDL.d.rooms[+p[1]].items[+p[2]].obs=v;
     if(EDL.d.inventaire && EDL.d.inventaire[+p[1]]){ if(p[0]==='iq') EDL.d.inventaire[+p[1]].qte=v; if(p[0]==='ie') EDL.d.inventaire[+p[1]].etat=v; if(p[0]==='io') EDL.d.inventaire[+p[1]].obs=v; }
   });
+}
+
+/* C6 (2.16.0) — signature au doigt, sur place, par le bailleur et chaque locataire */
+function edlSignataires(x){ return [{k:'bailleur', l:'Le bailleur'+(EDL.d.representant?' (représenté par '+EDL.d.representant+')':'')}].concat((x.locs||[]).map((l,i)=>({k:'loc'+i, l:'Locataire : '+nomPersonne(l)}))); }
+function edlSignatures(root){
+  const box=root.querySelector('#edlSig'); if(!box||!EDL) return; const sg=EDL.d.signatures=EDL.d.signatures||{};
+  box.innerHTML=`<h3 class="fsect">Signatures sur place</h3><p class="hint">Une fois l'état des lieux relu ensemble, chacun signe avec le doigt. Envoyez ensuite tout de suite le PDF à chacun (bouton « Par e-mail » du document) : chaque partie doit avoir son exemplaire. Si une ligne change après les signatures, faites signer à nouveau.</p>
+    <div class="sigpads">${edlSignataires(EDL.x).map(s=>`<div class="sigpad"><div class="sigpadl">${esc(s.l)}${sg[s.k]?' <span class="pos small">signé</span>':''}</div><canvas data-sig="${s.k}" width="560" height="200" aria-label="Zone de signature : ${esc(s.l)}"></canvas><button type="button" class="linkbtn" data-sigclr="${s.k}">Effacer</button></div>`).join('')}</div>`;
+  box.querySelectorAll('canvas[data-sig]').forEach(cv=>{
+    const k=cv.dataset.sig, ctx=cv.getContext('2d'); ctx.lineWidth=3; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1d2b36';
+    if(sg[k]){ const im=new Image(); im.onload=()=>ctx.drawImage(im,0,0,cv.width,cv.height); im.src=sg[k]; }
+    let draw=false, trace=false;
+    const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height]; };
+    cv.style.touchAction='none';
+    cv.addEventListener('pointerdown', e=>{ draw=true; trace=false; cv.setPointerCapture(e.pointerId); const [a,b]=pos(e); ctx.beginPath(); ctx.moveTo(a,b); e.preventDefault(); });
+    cv.addEventListener('pointermove', e=>{ if(!draw) return; const [a,b]=pos(e); ctx.lineTo(a,b); ctx.stroke(); trace=true; e.preventDefault(); });
+    const fin=()=>{ if(!draw) return; draw=false; if(!trace) return; sg[k]=cv.toDataURL('image/png'); EDL.d.signesLe=EDL.d.signesLe||{}; EDL.d.signesLe[k]=new Date().toISOString(); edlSaveDraft(); };
+    cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin); cv.addEventListener('pointerleave', fin);
+  });
+  box.querySelectorAll('[data-sigclr]').forEach(b=>b.onclick=()=>{ const k=b.dataset.sigclr; delete sg[k]; if(EDL.d.signesLe) delete EDL.d.signesLe[k]; edlSaveDraft(); edlSignatures(root); });
 }
