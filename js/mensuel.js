@@ -56,7 +56,9 @@ function situationMensuelle(bail, mk){
   const dejaAvis=avisDoc ? (avisDoc.envois||[]).filter(e=>e.canal==='mail').map(e=>e.date).sort().pop() : null;
   const envoyeLe = avisDu ? dejaAvis : null;
   const cEnv = envoyeLe ? courrielsTous(bail.id).find(r=>r.mois===mk && (r.pj||[]).some(p=>p.type==='avis_echeance')) : null;
-  return { bail, mk, prev, avisDu, ligne:lM, quittances, arr, arrL, arrMois:arrL.map(l=>monthLabel(l.key)), kind, relances:relances.length, derniereRelance:relances.length?relances[0].date:null,
+  const reserve=clauseSousReserve(bail); const sousReserve=!!(reserve && monthLast(mk)>=reserve.depuis);
+  if(sousReserve && kind==='relance') kind='normal';
+  return { reserve:sousReserve?reserve:null, bail, mk, prev, avisDu, ligne:lM, quittances, arr, arrL, arrMois:arrL.map(l=>monthLabel(l.key)), kind, relances:relances.length, derniereRelance:relances.length?relances[0].date:null,
     envoyeLe, kindEnvoye:cEnv&&cEnv.situation||null, emails:emailsBail(bail), accord:bail.accordDemat===true, escalade: kind==='relance' && (relances.length>=1 || arrL.filter(l=>l.kind==='loyer').length>=2) };
 }
 
@@ -75,7 +77,7 @@ function montantMensuelTxt(x, mk){
 }
 function reglementTxt(x, mk){
   const mode=x.bail.modePaiement||'virement'; const iban=String(x.bail.iban||x.bl.iban||'').replace(/\s+/g,'');
-  const lib=('LOYER '+mk+' '+String(x.loc.nom||'').toUpperCase()).trim();
+  const rs=clauseSousReserve(x.bail); const lib=((rs && monthLast(mk)>=rs.depuis?'INDEMNITE ':'LOYER ')+mk+' '+String(x.loc.nom||'').toUpperCase()).trim();
   if(/virement/i.test(mode)) return 'Règlement par virement'+(iban?' sur le compte IBAN '+iban.replace(/(.{4})/g,'$1 ').trim():'')+(nomBailleur(x.bl)!=='—'?' (bénéficiaire : '+nomBailleur(x.bl)+')':'')+', libellé « '+lib+' ». Si vous avez un virement permanent, vérifiez simplement que son montant correspond.';
   return 'Règlement par '+mode+(/ch[eè]que/i.test(mode)?', à l\'ordre de '+nomBailleur(x.bl):'')+'.';
 }
@@ -123,7 +125,8 @@ function lettreMensuelle(x, s, o){
     P.push('Je reste à votre disposition pour toute question.');
     objet='Avis d\'échéance — loyer '+deMois(mk);
   }
-  if(avis && qs.length) objet+=' et '+(qs.every(q=>q.kind==='quittance')?'quittance':'reçu')+' '+deMois(qs[qs.length-1].mois);
+  if(s.reserve){ P.splice(P.length-1, 0, reserveClauseTxt(s.reserve)); objet=objet.replace(/loyer /,'échéance ').replace(/Quittances? de loyer/,'Reçu'); }
+  if(avis && qs.length) objet+=' et '+(!s.reserve&&qs.every(q=>q.kind==='quittance')?'quittance':'reçu')+' '+deMois(qs[qs.length-1].mois);
   if(x.bail.aplTiersPayant && avis) P.push('L\'aide au logement que la CAF ou la MSA me verse directement est déduite du montant ci-dessus.');
   P.push('Bien cordialement,');
   return {o:objet.charAt(0).toUpperCase()+objet.slice(1), c:P.join('\n\n')};
@@ -176,7 +179,7 @@ function expediteurMail(bl){ const e=String((bl||{}).email||'').trim(); if(!emai
 /* =====================================================================================
    ÉCRANS
    ===================================================================================== */
-function bauxMensuelsAEnvoyer(mk){ return bauxEnvoiMensuel(mk).filter(b=>b.envoiMensuel!=='non').map(b=>situationMensuelle(b, mk)).filter(s=>s.kind && s.avisDu && !s.envoyeLe && s.emails.length); }
+function bauxMensuelsAEnvoyer(mk){ return bauxEnvoiMensuel(mk).filter(b=>b.envoiMensuel!=='non').map(b=>situationMensuelle(b, mk)).filter(s=>s.kind && !s.reserve && s.avisDu && !s.envoyeLe && s.emails.length); }
 function openEnvoiMensuel(mk){
   mk=mk||moisEnvoiDefaut();
   const tous=bauxEnvoiMensuel(mk).map(b=>situationMensuelle(b, mk));
@@ -187,6 +190,7 @@ function openEnvoiMensuel(mk){
     return `<div class="lrow mlrow${off?' muted':''}" data-bail="${b.id}"><div class="lmain"><b>${esc(nomsLocataires(b))}</b><span>${esc(nomBien(bienDe(b)))}</span>
       <span>${S.ic} <b>${esc(S.l)}</b>${pieces.length?' · '+esc(pieces.join(' + ')):''}</span>
       ${s.envoyeLe?`<span class="okc">Envoyé le ${fdateCourt(jourLocal(s.envoyeLe))}</span>`:''}
+      ${s.reserve?`<span class="neg">Procédure en cours (commandement expiré le ${fdateCourt(s.reserve.ep.fin)}) : l'avis appelle une indemnité d'occupation, sous réserves ; pas de rappel au locataire, passez par votre avocat ou l'étude.</span>`:''}
       ${s.kind==='relance'?`<span class="neg">${eur(s.arr)} restant dus (${esc(s.arrMois.join(', '))})${s.relances?' · '+plural(s.relances,'rappel déjà envoyé','rappels déjà envoyés'):''}</span>`:''}
       ${manque?`<div class="mlmissbox">${manque}<button class="btn btn-sm btn-ghost" data-em="${b.id}">Enregistrer l'adresse</button></div>`:''}
       ${off?'<span class="small">Avis remis sur papier pour ce bail. <button class="linkbtn" data-on="'+b.id+'">Proposer de nouveau l\'e-mail</button></span>':''}</div>
@@ -238,9 +242,11 @@ async function openApercuMensuel(bailId, mk){
     if(c.avis && /virement/i.test(b.modePaiement||'virement') && !String(b.iban||x.bl.iban||'').trim()) w.push(['warn','Votre IBAN n\'est pas renseigné (bail ou fiche bailleur) : le locataire ne saura pas où virer le loyer.', 'iban']);
     const manq=[...(c.avis?mentionsManquantes('avis_echeance', x):[]), ...(c.quittances.length?mentionsManquantes('quittance', x):[])].filter(z=>z.obl).filter((z,i,a)=>a.findIndex(y=>y.l===z.l)===i);
     if(manq.length) w.push(['warn','Mentions obligatoires laissées en blanc : '+manq.map(z=>z.l).join(', ')+'. Complétez la fiche bailleur ou le bail, puis rouvrez cet aperçu.']);
+    if(s.reserve) w.push(['warn','Procédure en cours : le délai du commandement a expiré le '+fdate(s.reserve.ep.fin)+'. L\'avis et les reçus appellent une indemnité d\'occupation, sous toutes réserves, pour ne pas laisser croire que vous renoncez à la clause résolutoire. N\'envoyez pas de rappel d\'impayé : la suite passe par votre avocat ou l\'étude.']);
+    if(c.kind==='relance' && s.reserve) w.push(['err','Pas de rappel d\'impayé pendant la procédure : choisissez « Avis d\'échéance ».']);
     if(c.kind==='relance' && s.escalade) w.push(['warn','Un e-mail ne prouve pas que le locataire l\'a reçu. '+(s.relances?'Un rappel est déjà resté sans effet : ':'Plusieurs mois sont dus : ')+'adressez la relance écrite par lettre recommandée avec avis de réception, puis, si rien ne bouge, la mise en demeure et le commandement de payer.', 'relance']);
     if(c.kind==='relance' && (b.garants||[]).some(g=>g.type==='personne')) w.push(['info','Une personne s\'est portée caution : elle doit être informée du premier incident de paiement.', 'caution']);
-    if(c.kind!=='relance' && s.arr>0.005) w.push(['warn','Des sommes restent dues ('+eur(s.arr)+') : la lettre « Rappel d\'impayé » est conseillée.']);
+    if(c.kind!=='relance' && s.arr>0.005 && !s.reserve) w.push(['warn','Des sommes restent dues ('+eur(s.arr)+') : la lettre « Rappel d\'impayé » est conseillée.']);
     if(!emailValide(moi)) w.push(['info','Votre adresse e-mail n\'est pas notée dans votre fiche bailleur : le locataire pourra quand même vous répondre, mais vous ne recevrez pas de copie.']);
     $('#mlWarn').innerHTML=w.map(([n,t,k])=>`<div class="infobox ${n==='err'?'warn':n==='info'?'':'warn'}">${esc(t)}${k==='relance'?' <button class="btn btn-sm btn-ghost" data-doc="relance">Relance écrite</button><button class="btn btn-sm btn-ghost" data-doc="mise_en_demeure">Mise en demeure</button>':''}${k==='caution'?' <button class="btn btn-sm btn-ghost" data-doc="info_caution">Lettre à la caution</button>':''}</div>`).join('');
     $('#mlWarn').querySelectorAll('[data-doc]').forEach(bt=>bt.onclick=()=>{ m.close(); openDoc(bt.dataset.doc, bailId); });

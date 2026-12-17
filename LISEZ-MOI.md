@@ -87,6 +87,20 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.18.0 : ce que vérifie le juge (17 décembre 2026)
+
+Corrections tirées du deuxième audit « juge » (fichier `AUDIT-2026-12-17-juge-2.md`).
+
+- **Notification au préfet** : la date limite est désormais l'audience moins 44 jours (six semaines comptées depuis la veille de l'audience, sans report un samedi, un dimanche ou un jour férié, selon l'avis de la Cour de cassation du 6 novembre 2025). Une notification faite après cette date est signalée en alerte urgente, dans le suivi et dans la note pour l'avocat.
+- **Assignation trop tôt** : une assignation délivrée avant la fin du délai du commandement est signalée. La note pour l'avocat demande alors d'abord la résiliation judiciaire, et le constat de la clause seulement à titre subsidiaire.
+- **Bailleur société (hors SCI familiale)** : la date de saisine de la CCAPEX se note dans « Suivi de la procédure ». L'appli vérifie les deux mois avant l'assignation.
+- **Charges non régularisées** : le contrôle fonctionne de nouveau. Les exercices non régularisés sont cités dans la note pour l'avocat et sous le relevé de compte.
+- **Dette demandée au juge** : elle est ventilée entre l'arriéré de loyers à la fin du délai du commandement et les indemnités d'occupation échues depuis.
+- **Pendant la procédure** : une fois le délai du commandement expiré sans paiement, l'avis d'échéance, les reçus et le libellé de virement parlent d'indemnité d'occupation, « sous toutes réserves ». Plus de rappel d'impayé par e-mail : la suite passe par l'avocat ou l'étude.
+- **Montant du commandement** : il est comparé aux loyers et charges dus à sa date ; un écart est signalé.
+- **Suivi de la procédure** : dates contrôlées (assignation après le commandement, notification au préfet entre l'assignation et l'audience).
+- **Caution** : l'alerte « Informer la caution » disparaît une fois le commandement dénoncé.
+
 ## Nouveautés 2.17.0 : ce que reçoit le locataire (17 décembre 2026)
 
 Corrections tirées du deuxième audit « locataire » (fichier `AUDIT-2026-12-17-locataire-2.md`).

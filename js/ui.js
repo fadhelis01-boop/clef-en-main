@@ -683,18 +683,21 @@ function printDossierNotaire(bienId){
 function avertQuittances(qt){ return '<p class="neg">Ce paiement a servi à établir '+(qt.length>1?qt.length+' quittances':'une quittance')+' ('+qt.map(d=>monthLabel(d.data.mois)).join(', ')+'). Une quittance remise vaut preuve du paiement pour le locataire : si elle a déjà été envoyée, elle reste valable même si vous corrigez le paiement ici.</p>'; }
 /* Suivi de la procédure confiée au commissaire de justice (audit H4) : commandement, dénonciation, assignation, audience */
 function openProcedure(bailId){
-  const b=byId('baux',bailId); if(!b) return; const p=b.procedure||{}; const ep=etatProcedure(b); const caution=(b.garants||[]).some(g=>g.type==='personne');
+  const b=byId('baux',bailId); if(!b) return; const p=b.procedure||{}; const ep=etatProcedure(b); const caution=(b.garants||[]).some(g=>g.type==='personne'); const morale=bailleurDe(b).type==='morale';
+  const risques=risquesProcedure(ep);
   const resume = ep&&ep.commandementLe ? `<div class="infobox">Commandement du ${fdate(ep.commandementLe)} : délai de ${ep.delaiTxt}, jusqu'au <b>${fdate(ep.fin)}</b> inclus (reporté au premier jour ouvrable s'il finit un samedi, un dimanche ou un jour férié).${caution?` Dénonciation à la caution au plus tard le <b>${fdate(ep.denonceLimite)}</b>${p.denonceLe?' (faite le '+fdate(p.denonceLe)+(ep.denonceTardive?', hors délai : la caution n\'est pas tenue des pénalités et intérêts de retard':'')+')':''}.`:''} Reçu depuis le commandement : ${eur(ep.payeDansDelai)}. ${ep.expire?(ep.regle?'<b>Dette réglée dans le délai</b> : la clause résolutoire ne joue pas.':'<b>Restait dû à l\'échéance : '+eur(ep.detteFin)+'</b>.'):'Loyers et charges dus aujourd\'hui : '+eur(ep.detteActuelle)+'.'}${ep.prefetLimite?` Notification au préfet au plus tard le <b>${fdate(ep.prefetLimite)}</b>.`:''}</div>`
     : '<p class="small">Notez chaque acte dès que l\'étude vous le transmet : l\'appli calcule les délais et vous prévient.</p>';
-  openModal({title:'Suivi de la procédure', wide:true, body:`${resume}<form onsubmit="return false">${formHtml([
+  const avert=risques.map(r=>`<div class="infobox warn"><b>${esc(r.titre)}.</b> ${esc(r.texte)}</div>`).join('');
+  openModal({title:'Suivi de la procédure', wide:true, body:`${resume}${avert}<form onsubmit="return false">${formHtml([
     {n:'etude', l:'Étude (commissaire de justice)', t:'textarea', v:p.etude||''},
     {n:'demandeLe', l:'Étude saisie le', t:'date', v:p.demandeLe||'', col:2},
     {n:'commandementLe', l:'Commandement de payer signifié le', t:'date', v:p.commandementLe||'', col:2},
     {n:'montant', l:'Montant du commandement (€)', t:'number', v:p.montant||'', col:2},
     ...(caution?[{n:'denonceLe', l:'Dénoncé à la caution le', t:'date', v:p.denonceLe||'', col:2, h:'Dans les 15 jours du commandement (article 24 de la loi du 6 juillet 1989).'}]:[]),
-    {n:'assignationLe', l:'Assignation délivrée le', t:'date', v:p.assignationLe||'', col:3},
+    ...(morale?[{n:'ccapexLe', l:'CCAPEX saisie le', t:'date', v:p.ccapexLe||'', col:2, h:'Bailleur société (hors SCI familiale) : l\'assignation n\'est recevable que deux mois après (article 24 II de la loi du 6 juillet 1989).'}]:[]),
+    {n:'assignationLe', l:'Assignation délivrée le', t:'date', v:p.assignationLe||'', col:3, h:'Après la fin du délai du commandement.'},
     {n:'audienceLe', l:'Date d\'audience', t:'date', v:p.audienceLe||'', col:3},
-    {n:'prefetLe', l:'Notifiée au préfet le', t:'date', v:p.prefetLe||'', col:3, h:'Au moins six semaines avant l\'audience.'},
+    {n:'prefetLe', l:'Notifiée au préfet le', t:'date', v:p.prefetLe||'', col:3, h:'Au moins six semaines avant l\'audience, comptées depuis la veille, sans report.'},
     {n:'sSur', t:'info', l:'<b>Surendettement du locataire</b> : à remplir si vous recevez un courrier de la commission de surendettement de la Banque de France.'},
     {n:'sdRecevable', l:'Dossier déclaré recevable le', t:'date', v:(b.surendettement||{}).recevableLe||'', col:2},
     {n:'sdNumero', l:'Numéro du dossier', t:'text', v:(b.surendettement||{}).numero||'', col:2},
@@ -704,15 +707,19 @@ function openProcedure(bailId){
     {n:'i', t:'info', l:'Pendant le délai du commandement, chaque paiement compte : s\'il couvre toute la dette visée avant l\'échéance, la clause résolutoire ne joue pas. Après l\'audience, enregistrez le jugement dans « Décision du juge » : l\'appli suit ensuite la signification, le commandement de quitter les lieux et l\'expulsion.'}],'pr')}</form>`,
     actions:[ ...(b.procedure?[{label:'Effacer', cls:'btn-ghost danger', onClick:async()=>{ if(await confirmBox('Effacer le suivi de la procédure ?','Les dates notées seront perdues.','Effacer',true)){ delete b.procedure; upsert('baux',b); refresh(); } }}]:[]),
       {label:'Annuler'}, {label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg); const t=todayISO();
-        const fut=['demandeLe','commandementLe','denonceLe','assignationLe','prefetLe'].filter(k=>v[k]&&v[k]>t);
+        const fut=['demandeLe','commandementLe','denonceLe','ccapexLe','assignationLe','prefetLe'].filter(k=>v[k]&&v[k]>t);
         if(fut.length){ erreurForm('La date d\'un acte déjà fait ne peut pas être dans le futur.', fut[0]); return false; }
         if(v.denonceLe && v.commandementLe && v.denonceLe<v.commandementLe){ erreurForm('La dénonciation à la caution suit le commandement.', 'denonceLe'); return false; }
-        b.procedure=Object.assign({}, p, {etude:v.etude, demandeLe:v.demandeLe||'', commandementLe:v.commandementLe||'', montant:num(v.montant)||'', denonceLe:v.denonceLe||'', assignationLe:v.assignationLe||'', audienceLe:v.audienceLe||'', prefetLe:v.prefetLe||''});
+        if(v.assignationLe && v.commandementLe && v.assignationLe<v.commandementLe){ erreurForm('L\'assignation suit le commandement de payer.', 'assignationLe'); return false; }
+        if(v.audienceLe && v.assignationLe && v.audienceLe<=v.assignationLe){ erreurForm('L\'audience a lieu après l\'assignation.', 'audienceLe'); return false; }
+        if(v.prefetLe && v.assignationLe && v.prefetLe<v.assignationLe){ erreurForm('C\'est l\'assignation qui est notifiée au préfet : la date suit celle de l\'assignation.', 'prefetLe'); return false; }
+        if(v.prefetLe && v.audienceLe && v.prefetLe>v.audienceLe){ erreurForm('La notification au préfet précède l\'audience.', 'prefetLe'); return false; }
+        b.procedure=Object.assign({}, p, {etude:v.etude, demandeLe:v.demandeLe||'', commandementLe:v.commandementLe||'', montant:num(v.montant)||'', denonceLe:v.denonceLe||'', assignationLe:v.assignationLe||'', audienceLe:v.audienceLe||'', prefetLe:v.prefetLe||'', ccapexLe:morale?(v.ccapexLe||''):(p.ccapexLe||'')});
         if(!Object.keys(b.procedure).some(k=>k!=='etude' && b.procedure[k])) delete b.procedure;
         if(v.sdRecevable){ if(v.sdRecevable>t || (v.sdEffaceLe && v.sdEffaceLe>t)){ erreurForm('La date ne peut pas être dans le futur.', 'sdRecevable'); return false; }
           b.surendettement=Object.assign({}, b.surendettement||{}, {recevableLe:v.sdRecevable, numero:v.sdNumero||'', issue:v.sdIssue||'', effaceLe:v.sdIssue==='effacement'?(v.sdEffaceLe||''):'', montantEfface:v.sdIssue==='effacement'&&num(v.sdMontant)>0?r2(num(v.sdMontant)):''}); }
         else delete b.surendettement;
-        upsert('baux',b); toast('Procédure mise à jour.'); refresh(); }} ]});
+        upsert('baux',b); const rq=risquesProcedure(etatProcedure(b)); toast(rq.length?'Procédure mise à jour. Attention : '+rq.map(r=>r.titre.toLowerCase()).join(' ; ')+' (voir les alertes).':'Procédure mise à jour.', rq.length?9000:undefined); refresh(); }} ]});
 }
 /* Décision du juge (J4) : résiliation du bail (indemnité d'occupation ensuite) ou délais de paiement (article 24 V) */
 function openJugement(bailId){

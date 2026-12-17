@@ -582,7 +582,7 @@ function computeAlerts(){
           if((visale||gli) && (jours>=10 || relances.length) && !(bail.sinistreDeclare && bail.sinistreDeclare>=plusVieux.due))
             alerte(L,1,bien,bail,(visale?'Déclarer l\'impayé à Visale : ':'Déclarer l\'impayé à l\'assurance loyers impayés : ')+nom, `${eur(dette)} impayés depuis le ${fdate(plusVieux.due)}. La garantie ne joue que si l'impayé est déclaré dans le délai fixé par ${visale?'le contrat de cautionnement Visale (espace bailleur sur visale.fr)':'votre contrat d\'assurance'} : faites-le sans attendre, avec le décompte des sommes dues.`,
               [...(visale?[{l:'Espace Visale', fn:()=>window.open('https://www.visale.fr/','_blank','noopener')}]:[]), {l:'C\'est déclaré', fn:()=>{ bail.sinistreDeclare=t; upsert('baux', bail); toast('Déclaration notée.'); refresh(); }}]);
-          if((bail.garants||[]).some(g=>g.type==='personne') && imp.length>=1 && jours>15 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='info_caution' && d.createdAt>=plusVieux.due))
+          if((bail.garants||[]).some(g=>g.type==='personne') && imp.length>=1 && jours>15 && !STATE.docs.some(d=>d.bailId===bail.id && d.type==='info_caution' && d.createdAt>=plusVieux.due) && !((bail.procedure||{}).denonceLe>=plusVieux.due))
             alerte(L,2,bien,bail,'Informer la caution', 'La personne qui se porte caution doit être informée du premier incident de paiement.', [{l:'Lettre à la caution', fn:()=>openDoc('info_caution', bail.id)}]);
         }
       }
@@ -606,8 +606,9 @@ function computeAlerts(){
       if(ep && ep.commandementLe){
         if(ep.caution && !ep.p.denonceLe && t>=ep.denonceRappel) alerte(L,1,bien,bail, t<=ep.denonceLimite?'Dénonciation à la caution avant le '+fdate(ep.denonceLimite)+' : '+nom:'Dénonciation à la caution non notée : '+nom, t<=ep.denonceLimite?`Le commandement du ${fdate(ep.commandementLe)} doit être dénoncé à la caution dans les quinze jours ; sinon, elle n'est pas tenue des pénalités ni des intérêts de retard (article 24 de la loi du 6 juillet 1989). Vérifiez auprès de l'étude et notez la date.`:`Le délai de quinze jours a expiré le ${fdate(ep.denonceLimite)}. Sans dénonciation, la caution reste tenue de la dette, mais pas des pénalités ni des intérêts de retard échus depuis le commandement. Notez la date si elle a été faite.`, suivi);
         if(!ep.expire) alerte(L,3,bien,bail,'Commandement en cours jusqu\'au '+fdate(ep.fin)+' : '+nom, `Commandement du ${fdate(ep.commandementLe)} : le locataire a jusqu'au ${fdate(ep.fin)} inclus (${ep.delaiTxt}, reporté au premier jour ouvrable si besoin) pour régler les loyers et charges visés. Reçu depuis le commandement : ${eur(ep.payeDansDelai)}.`, suivi);
-        else if(!ep.regle && !ep.p.assignationLe) alerte(L,1,bien,bail,'Délai du commandement expiré : '+nom, `Le délai a pris fin le ${fdate(ep.fin)} ; ${eur(ep.detteFin)} de loyers et charges restaient dus. Votre avocat ou le commissaire de justice peut assigner devant le juge des contentieux de la protection. ${bailleurDe(bail).type==='morale'?'Société : la CCAPEX doit avoir été saisie deux mois avant l\'assignation. ':''}L'assignation doit être notifiée au préfet au moins six semaines avant l'audience.`, suivi);
-        if(ep.p.audienceLe && !ep.p.prefetLe && t<=ep.p.audienceLe) alerte(L, t>=addDays(ep.prefetLimite,-14)?1:3, bien, bail, 'Notification au préfet avant le '+fdate(ep.prefetLimite)+' : '+nom, `Audience le ${fdate(ep.p.audienceLe)} : l'assignation doit être notifiée au préfet au moins six semaines avant, soit au plus tard le ${fdate(ep.prefetLimite)}, sinon la demande est irrecevable. Vérifiez auprès de l'étude ou de l'avocat et notez la date.`, suivi);
+        else if(!ep.regle && !ep.p.assignationLe) alerte(L,1,bien,bail,'Délai du commandement expiré : '+nom, `Le délai a pris fin le ${fdate(ep.fin)} ; ${eur(ep.detteFin)} de loyers et charges restaient dus. Votre avocat ou le commissaire de justice peut assigner devant le juge des contentieux de la protection. ${bailleurDe(bail).type==='morale'?(ep.p.ccapexLe?'Société : CCAPEX saisie le '+fdate(ep.p.ccapexLe)+', assignation possible à partir du '+fdate(addMonths(ep.p.ccapexLe,2))+'. ':'Société : saisissez d\'abord la CCAPEX ; l\'assignation n\'est recevable que deux mois après (notez la date dans le suivi). '):''}L'assignation doit être notifiée au préfet au moins six semaines avant l'audience.`, suivi);
+        if(!bail.jugement) risquesProcedure(ep).forEach(r=>alerte(L, r.niv, bien, bail, r.titre+' : '+nom, r.texte, suivi));
+        if(ep.p.audienceLe && !ep.p.prefetLe && t<=ep.p.audienceLe) alerte(L, t>=addDays(ep.prefetLimite,-14)?1:3, bien, bail, 'Notification au préfet avant le '+fdate(ep.prefetLimite)+' : '+nom, `Audience le ${fdate(ep.p.audienceLe)} : l'assignation doit être notifiée au préfet au moins six semaines avant, comptées à partir de la veille de l'audience et sans report un samedi, un dimanche ou un jour férié, soit au plus tard le ${fdate(ep.prefetLimite)}, sinon la demande est irrecevable. Vérifiez auprès de l'étude ou de l'avocat et notez la date.`, suivi);
       }
       if(dj && !dj.respecte) alerte(L,1,bien,bail,'Délais du juge non respectés : '+nom, `Selon l'échéancier fixé par le juge, il devrait rester ${eur(dj.attendu)} à payer ; il reste ${eur(dj.reel)}. Si le jugement le prévoit, la clause résolutoire reprend effet : faites constater le manquement par votre commissaire de justice ou votre avocat.`, [{l:'Décision du juge', fn:()=>openJugement(bail.id)}]);
       // révision IRL
@@ -837,8 +838,48 @@ function etatProcedure(bail, refISO){
   r.detteFin=r.expire ? compteLocatif(bail, r.fin).detteClause : null;
   r.detteActuelle=compteLocatif(bail, t).detteClause;
   r.regle=r.expire && r.detteFin<=0.01;
-  if(p.audienceLe){ r.prefetLimite=addDays(p.audienceLe, -42); }
+  /* JG2 — avis Cass. 3e civ. 6 nov. 2025 n° 25-70.018 : six semaines comptées depuis la veille de l'audience, sans report ; dernier jour utile = audience − 44 jours */
+  if(p.audienceLe){ r.prefetLimite=addDays(p.audienceLe, -44); r.prefetTardif=!!(p.prefetLe && p.prefetLe>r.prefetLimite); }
+  r.acquisLe = r.expire && !r.regle ? addDays(r.fin,1) : null;
+  r.assignationPrematuree=!!(p.assignationLe && p.assignationLe<=r.fin);
+  const bl=bailleurDe(bail); r.morale=bl.type==='morale';
+  if(r.morale && p.assignationLe){ r.ccapexManquante=!p.ccapexLe; r.ccapexTardive=!!(p.ccapexLe && p.assignationLe<addMonths(p.ccapexLe,2)); }
+  r.detteAuCommandement=compteLocatif(bail, p.commandementLe).detteClause;
+  r.montantExcede=num(p.montant)>0 && num(p.montant)>r.detteAuCommandement+1;
   return r;
+}
+/* Points qui exposent la demande au juge (irrecevabilité, constat refusé, décompte contesté) — alertes, suivi et note de synthèse */
+function risquesProcedure(ep){
+  if(!ep || !ep.commandementLe) return []; const p=ep.p, out=[];
+  if(ep.prefetTardif) out.push({niv:1, k:'prefet', titre:'Notification au préfet tardive', texte:`L'assignation a été notifiée au préfet le ${fdate(p.prefetLe)}, après la date limite du ${fdate(ep.prefetLimite)} (six semaines avant l'audience du ${fdate(p.audienceLe)}, comptées à partir de la veille, sans report un samedi, un dimanche ou un jour férié). La demande risque d'être déclarée irrecevable (article 24 III de la loi du 6 juillet 1989) : demandez à votre avocat de faire renvoyer l'audience ou de réassigner.`});
+  if(ep.assignationPrematuree) out.push({niv:1, k:'assignation', titre:'Assignation délivrée avant la fin du délai du commandement', texte:`L'assignation du ${fdate(p.assignationLe)} précède la fin du délai du commandement (${fdate(ep.fin)}). À cette date, rien ne permettait de savoir si la clause résolutoire jouerait : le locataire pouvait encore payer. Le juge peut refuser de constater la résiliation (défaut d'intérêt né et actuel, Cass. 3e civ., 29 septembre 2004). Voyez avec votre avocat : demande de résiliation judiciaire à titre principal, ou nouvelle assignation.`});
+  if(ep.ccapexManquante) out.push({niv:1, k:'ccapex', titre:'Saisine de la CCAPEX non notée', texte:`Bailleur société (hors SCI familiale) : l'assignation n'est recevable que deux mois après la saisine de la CCAPEX (article 24 II de la loi du 6 juillet 1989). Notez sa date dans « Suivi de la procédure », ou vérifiez avec votre avocat.`});
+  if(ep.ccapexTardive) out.push({niv:1, k:'ccapex', titre:'Assignation moins de deux mois après la saisine de la CCAPEX', texte:`CCAPEX saisie le ${fdate(p.ccapexLe)}, assignation du ${fdate(p.assignationLe)} : il fallait attendre le ${fdate(addMonths(p.ccapexLe,2))}. La demande risque d'être déclarée irrecevable (article 24 II de la loi du 6 juillet 1989) : voyez avec votre avocat.`});
+  if(ep.montantExcede) out.push({niv:2, k:'montant', titre:'Montant du commandement supérieur à la dette', texte:`Le commandement réclame ${eur(p.montant)} ; selon l'appli, les loyers et charges dus à sa date s'élevaient à ${eur(ep.detteAuCommandement)}. Le surplus (frais, sommes non locatives, échéances pas encore dues ou prescrites) ne peut pas fonder la clause résolutoire et sera contesté : vérifiez le décompte avec l'étude. Le commandement reste valable pour la part réellement due.`});
+  return out;
+}
+/* JG6 — dette ventilée : arriéré locatif au jour de l'acquisition de la clause, puis indemnités d'occupation */
+function ventilationDette(bail, refISO){
+  const ep=etatProcedure(bail, refISO); if(!ep || !ep.acquisLe) return null; const t=refISO||todayISO();
+  const apres=r2(paiementsBail(bail.id).filter(z=>z.date>ep.fin && z.date<=t).reduce((s,z)=>s+num(z.montant),0));
+  const total=compteLocatif(bail, t).detteClause; const arriere=r2(Math.min(total, Math.max(0, ep.detteFin-apres)));
+  return {acquisLe:ep.acquisLe, fin:ep.fin, arriere, indemnites:r2(Math.max(0,total-arriere)), total};
+}
+/* JG7 — après l'échéance du commandement restée impayée (et avant jugement) : sommes appelées à titre d'indemnité d'occupation, sous réserves */
+function clauseSousReserve(bail, refISO){
+  if(!bail || bailResilie(bail)) return null; const j=bail.jugement; if(j && ['delais','rejet'].includes(j.issue)) return null;
+  const ep=etatProcedure(bail, refISO); if(!ep || !ep.commandementLe || !ep.expire || ep.regle) return null;
+  return {ep, depuis:addDays(ep.fin,1)};
+}
+function reserveClauseTxt(r){ return `Les sommes appelées ou reçues depuis le ${fdate(r.depuis)} le sont à titre d'indemnité d'occupation, sous toutes réserves, notamment de l'acquisition de la clause résolutoire visée au commandement de payer du ${fdate(r.ep.commandementLe)}, dont le délai a expiré le ${fdate(r.ep.fin)} : leur appel et leur encaissement ne valent pas renonciation au bénéfice de cette clause.`; }
+/* JG5 — exercices de charges non régularisés pour ce bail (décompte saisi sans régularisation, ou décompte jamais saisi) */
+function exercicesARegulariser(bail, refISO){
+  if(!bail || bail.chargesType!=='provision' || !bail.dateDebut) return []; const t=refISO||todayISO(); const out=[];
+  const dcs=decomptesDuBien(bail.bienId);
+  dcs.forEach(dc=>{ if(addMonths(dc.au,0)<=t && bauxDuDecompte(dc).some(b=>b.id===bail.id) && !regulFaite(bail.id, dc.id)) out.push({au:dc.au, etat:'a_envoyer'}); });
+  const lastAu=dcs.length?dcs[0].au:null; const fin=finEffective(bail);
+  for(let e=lastAu?addMonths(lastAu,12):bail.dateDebut.slice(0,4)+'-12-31', g=0; addMonths(e,3)<=t && g<10; e=addMonths(e,12), g++){ if(e>=bail.dateDebut && (!fin || addMonths(e,-12)<fin)) out.push({au:e, etat:'sans_decompte'}); }
+  return out.sort((a,b)=>a.au.localeCompare(b.au));
 }
 /* Après un jugement de résiliation : signification, appel, commandement de quitter les lieux, trêve, force publique, reprise */
 function etapesExpulsion(bail, refISO){
