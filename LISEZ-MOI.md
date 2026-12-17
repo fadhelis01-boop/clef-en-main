@@ -87,6 +87,19 @@ Bon à savoir :
 - **Aucun des 6 emplacements n'est occupé**, et il n'y a ni alerte ni bilan. « Suivre ce logement » transforme à tout moment la fiche en logement suivi, avec ses documents et ses décomptes de charges.
 - Les fiches et documents rapides sont inclus dans les copies de sécurité.
 
+## Nouveautés 2.17.0 : ce que reçoit le locataire (17 décembre 2026)
+
+Corrections tirées du deuxième audit « locataire » (fichier `AUDIT-2026-12-17-locataire-2.md`).
+
+- **Renouvellement avec hausse** : dans une ville où les loyers sont encadrés, une hausse n'est possible que si le loyer actuel est inférieur au loyer de référence minoré (référence moins 30 %), et sans le dépasser. En zone tendue, la hausse est limitée à la moitié de l'écart avec le loyer moyen des références. L'appli calcule le plafond et refuse un montant supérieur. Le courrier précise que le silence du locataire vaut refus.
+- **Mise en demeure de payer** : elle ne parle plus de « relances » s'il n'y en a pas eu. Elle cite la date de la dernière relance envoyée, sinon elle commence par « Sauf erreur de ma part ».
+- **Visites pour relouer** : proposées seulement une fois un congé enregistré ; la lettre en donne la date.
+- **Demandes de justificatif** : plus d'attestation de chaudière quand le chauffage est collectif ou électrique, plus de justificatif de préavis réduit en zone tendue.
+- **Réponse à une demande de réparation** : la réponse « à votre charge » rappelle les exceptions (vétusté, malfaçon, vice de construction, force majeure). La réponse « je passe constater » propose un passage sous 15 jours et rappelle l'obligation de décence.
+- **Sommes ajoutées au compte** : frais de relance, de quittance, d'envoi, pénalités et amendes sont refusés.
+- **Plusieurs locataires** : attestations, plan d'apurement, information de la caution et autorisations sont accordés au pluriel.
+- **Zone tendue** : le loyer du précédent locataire devient une mention obligatoire du contrat (à compléter depuis « Modifier les informations »). Le contrat écrit « sans objet » si le logement n'a pas été loué depuis 18 mois.
+
 ## Nouveautés 2.16.0 : premier bail, les angles morts (17 décembre 2026)
 
 Corrections tirées du troisième audit « propriétaire débutant » (fichier `AUDIT-2026-12-17-debutant-3.md`).

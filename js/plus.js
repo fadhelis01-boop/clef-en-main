@@ -22,11 +22,22 @@ DOCS.renouvellement = { l:'Renouvellement avec réévaluation du loyer', g:'sort
   f:(x)=>{ const b=x.bail, bien=x.bien, cl=dpeClasse(bien); const cg=dateLimiteCongeBailleur(b)||{};
     if(cl==='F'||cl==='G') return [{n:'info', t:'info', cls:'warn', l:`Logement classé ${cl} : le loyer ne peut pas être réévalué lors du renouvellement (article 17-2, II).`}];
     const lim = addMonths(addDays(cg.echeance,1),-6);
-    return [ {n:'info', t:'info', l:`Échéance du bail : <b>${fdate(cg.echeance)}</b>. La proposition doit être <b>reçue</b> par le locataire au plus tard le <b>${fdate(lim)}</b> (au moins 6 mois avant le terme, ${estMeuble(b)?'règle applicable au meublé par l\'article 25-9':'article 17-2'}).${diffDays(todayISO(),lim)<0?'<br>⚠️ Délai dépassé : la proposition ne pourra valoir que pour l\'échéance suivante.':''}<br>Conditions : le loyer actuel doit être <b>manifestement sous-évalué</b> par rapport aux loyers de logements comparables du voisinage. Vous ne pourrez pas donner congé pour la même échéance. En zone tendue, la hausse est en outre plafonnée par le décret annuel ; dans une commune à encadrement, elle n'est possible que si le loyer actuel est inférieur au loyer de référence minoré, et dans cette limite.`},
-      {n:'nouveau', l:'Loyer proposé hors charges (€)', t:'number', req:true, col:2}, {n:'actuel', l:'Loyer actuel (€)', t:'number', v:loyerA(b,todayISO()).loyerHC, col:2},
+    const actuel=loyerA(b,todayISO()).loyerHC, pf=plafondRenouvellement(bien, actuel);
+    if(pf.regime==='encadrement' && !pf.possible) return [{n:'info', t:'info', cls:'warn', l:`Encadrement des loyers : au renouvellement, une hausse n'est possible que si le loyer actuel (${eur(actuel)}) est inférieur au loyer de référence <b>minoré</b> de votre logement, soit ${eur(pf.minore)} (loyer de référence de ${String(pf.ref).replace('.',',')} €/m² diminué de 30 %, × ${esc(bien.surface)} m² ; article 140 de la loi ELAN). Ce n'est pas le cas : aucune réévaluation n'est possible. Le bail se renouvelle au même loyer, avec la révision annuelle.`}];
+    const regle = pf.regime==='encadrement' ? `<br><b>Encadrement des loyers</b> : le nouveau loyer ne peut pas dépasser le loyer de référence minoré, soit <b>${eur(pf.minore)}</b>.`
+      : pf.regime==='tendue' ? '<br><b>Zone tendue</b> : la hausse est limitée à la moitié de l\'écart entre le loyer moyen de vos références et le loyer actuel (décret annuel d\'évolution des loyers). L\'appli calcule ce plafond à partir du loyer moyen que vous indiquez.' : '';
+    return [ {n:'info', t:'info', l:`Échéance du bail : <b>${fdate(cg.echeance)}</b>. La proposition doit être <b>reçue</b> par le locataire au plus tard le <b>${fdate(lim)}</b> (au moins 6 mois avant le terme, ${estMeuble(b)?'règle applicable au meublé par l\'article 25-9':'article 17-2'}).${diffDays(todayISO(),lim)<0?'<br>⚠️ Délai dépassé : la proposition ne pourra valoir que pour l\'échéance suivante.':''}<br>Conditions : le loyer actuel doit être <b>manifestement sous-évalué</b> par rapport aux loyers de logements comparables du voisinage. Vous ne pourrez pas donner congé pour la même échéance.${regle} En zone tendue, la hausse est en outre plafonnée par le décret annuel ; dans une commune à encadrement, elle n'est possible que si le loyer actuel est inférieur au loyer de référence minoré, et dans cette limite.`},
+      {n:'nouveau', l:'Loyer proposé hors charges (€)', t:'number', req:true, col:2, h:pf.max?'Au plus '+eur(pf.max)+'.':''}, {n:'actuel', l:'Loyer actuel (€)', t:'number', v:actuel, col:2},
+      ...(pf.regime==='tendue'?[{n:'moyenne', l:'Loyer moyen de vos références, pour ce logement (€ HC)', t:'number', req:true, col:2, h:'Moyenne des loyers des logements comparables, ramenée à la surface de votre logement. La hausse est plafonnée à la moitié de l\'écart avec le loyer actuel.'}]:[]),
       {n:'grandeVille', l:'Commune d\'une agglomération de plus d\'un million d\'habitants (Paris, Lyon, Marseille, Lille…) : 6 références au lieu de 3', t:'check', v:/^(75|92|93|94|69|13|59)/.test(bien.cp||'')},
       {n:'references', l:'Loyers de référence (un par ligne : adresse, type, surface, étage, loyer, date du bail)', t:'textarea', rows:6, req:true, h:'Logements comparables du même quartier, représentatifs des loyers du voisinage. Sources : observatoire local des loyers, ADIL, annonces. Sans références suffisantes, la proposition est nulle.'},
       envoiField('lrar',['lrar','cj','main']) ]; },
+  valid:(x,d)=>{ const actuel=num(d.actuel)||loyerA(x.bail,todayISO()).loyerHC, pf=plafondRenouvellement(x.bien, actuel, d.moyenne), n=num(d.nouveau);
+    if(pf.regime==='encadrement' && !pf.possible) return {msg:'Encadrement des loyers : le loyer actuel n\'est pas inférieur au loyer de référence minoré ('+eur(pf.minore)+') : aucune réévaluation possible.', champ:'nouveau'};
+    if(!(n>actuel)) return {msg:'Le loyer proposé doit être supérieur au loyer actuel.', champ:'nouveau'};
+    if(pf.regime==='tendue' && !(num(d.moyenne)>actuel)) return {msg:'Zone tendue : indiquez le loyer moyen de vos références ; il doit être supérieur au loyer actuel pour qu\'une hausse soit possible.', champ:'moyenne'};
+    if(pf.max && n>pf.max+0.005) return {msg:(pf.regime==='encadrement'?'Encadrement des loyers : le loyer proposé ne peut pas dépasser le loyer de référence minoré, soit ':'Zone tendue : la hausse est limitée à la moitié de l\'écart avec le loyer moyen des références ; loyer maximum : ')+eur(pf.max)+'.', champ:'nouveau'};
+    return null; },
   gen:(x,d)=>{ const b=x.bail, meuble=estMeuble(b); const cg=dateLimiteCongeBailleur(b)||{}; const et=etalementHausse(d.actuel, d.nouveau, meuble, (bailleurDe(b).type==='morale'?6:3));
     const refs=(d.references||'').split('\n').map(s=>s.trim()).filter(Boolean); const mini=d.grandeVille?6:3;
     return lettre(x,{envoi:d.envoi, objet:'Proposition de renouvellement du bail avec réévaluation du loyer (article 17-2 de la loi du 6 juillet 1989)', corps:`
@@ -34,7 +45,8 @@ DOCS.renouvellement = { l:'Renouvellement avec réévaluation du loyer', g:'sort
       <p>Ce montant a été déterminé à partir des ${refs.length} références suivantes :</p><ol>${refs.map(r=>'<li>'+esc(r)+'</li>').join('')}</ol>
       ${refs.length<mini?`<p class="neg">⚠️ ${refs.length} référence(s) seulement : ${mini} au minimum sont exigées.</p>`:''}
       ${et.length>1?`<p>La hausse s'appliquera progressivement, ${meuble?'par tiers annuel':(et.length===6?'par sixième annuel':'par tiers')} :</p>${tableau(et.map(e=>['Année '+e.annee+' du bail renouvelé', eur(e.loyer)]))}`:(et.length?`<p>Ce loyer s'appliquera à compter du renouvellement, le ${fdate(addDays(cg.echeance,1))}.</p>`:'')}
-      <p>Les révisions annuelles prévues au bail s'appliqueront à chacune de ces valeurs. En cas de désaccord ou à défaut de réponse de votre part quatre mois avant le terme du bail, l'une ou l'autre des parties saisira la commission départementale de conciliation, puis, à défaut d'accord, le juge, avant le terme du bail.</p>
+      ${(()=>{ const pf=plafondRenouvellement(x.bien, num(d.actuel), d.moyenne); return pf.regime==='encadrement'?`<p>Le logement étant soumis à l'encadrement des loyers, ce montant ne dépasse pas le loyer de référence minoré applicable (${eur(pf.minore)}).</p>`:pf.regime==='tendue'?`<p>Le logement étant situé en zone tendue, la hausse est limitée à la moitié de l'écart entre le loyer moyen des références (${eur(num(d.moyenne))}) et le loyer actuel.</p>`:''; })()}
+      <p>Les révisions annuelles prévues au bail s'appliqueront à chacune de ces valeurs. Vous n'êtes pas tenu(e) d'accepter cette proposition : votre silence vaut refus. En cas de désaccord ou à défaut de réponse de votre part quatre mois avant le terme du bail, l'une ou l'autre des parties peut saisir la commission départementale de conciliation, puis, à défaut d'accord, le juge, avant le terme du bail ; sinon, le bail est reconduit aux conditions de loyer antérieures, éventuellement révisées.</p>
       <p>Conformément à la loi, le texte intégral du I de l'article 17-2 de la loi du 6 juillet 1989 est reproduit ci-après.</p>`,
       annexe: texteOfficielHtml('art17_2_I'),
       legal:'Vérifiez avant l\'envoi que le texte reproduit est toujours celui en vigueur (Légifrance). Un conseil de l\'ADIL est recommandé.'}); },
@@ -222,3 +234,14 @@ Object.assign(GUIDES, {
     <p class="small">Pas de révision pour un logement classé F ou G, ni en bail mobilité, ni si le bail ne la prévoit pas. Vous pouvez désactiver la préparation automatique dans « Modifier les informations » du bail.</p>`},
   emplacements:{t:'Les 6 emplacements et la fin d\'un bail', c:()=>`<p>Chaque emplacement correspond à un <b>logement</b>. Quand un bail se termine, le logement reste et peut être reloué ; l'ancien bail passe dans son historique (rien n'est effacé). Pour libérer un emplacement, <b>archivez</b> le logement (vendu, repris pour vous) depuis sa fiche « Le logement ».</p>`}
 });
+
+/* T1 (2.17.0) — plafond de la hausse au renouvellement.
+   Encadrement (art. 140 de la loi ELAN) : réévaluation seulement si le loyer est inférieur au loyer de référence minoré
+   (référence − 30 %), et dans cette limite. Zone tendue (décret annuel d'évolution des loyers, régime depuis le 1er juillet 2024) :
+   hausse limitée à la moitié de l'écart entre le loyer moyen des références et le loyer actuel. */
+function plafondRenouvellement(bien, actuel, moyenne){
+  const enc=bien.encadrement||{}; actuel=num(actuel);
+  if(enc.actif && num(enc.loyerRef) && num(bien.surface)){ const ref=num(enc.loyerRef), minore=r2(ref*0.7*num(bien.surface)); return {regime:'encadrement', ref, minore, max:minore, possible: actuel < minore-0.005}; }
+  if(bien.zoneTendue===true){ const m=num(moyenne); return {regime:'tendue', moyenne:m, max: m>actuel ? r2(actuel+(m-actuel)/2) : null, possible: m ? m>actuel : null}; }
+  return {regime:'libre', max:null, possible:true};
+}

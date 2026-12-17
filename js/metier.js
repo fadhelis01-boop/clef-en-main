@@ -976,3 +976,6 @@ function impayeEnRetard(bail){
   const recent=c.lignes.filter(l=>l.kind==='loyer' && l.due && l.due>lim && l.due<=todayISO()).reduce((s,l)=>s+num(l.montant),0);
   return r2(Math.max(0, c.soldeLocataire-recent));
 }
+
+/* T8 (2.17.0) — sommes qu'on ne peut pas réclamer au locataire (article 4 de la loi de 1989) */
+function sommeInterdite(libelle){ const t=String(libelle||''); const r=CLAUSES_INTERDITES.slice(0,2).find(([rx])=>rx.test(t)); return r ? r[1] : null; }

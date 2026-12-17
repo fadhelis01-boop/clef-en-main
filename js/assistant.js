@@ -339,6 +339,7 @@ function editBail(bailId){
     {t:'section', l:'Autres informations'}, {n:'dateSignature', l:'Date de signature', t:'date', v:b.dateSignature, col:2}, {n:'lieuSignature', l:'Lieu', t:'text', v:b.lieuSignature, col:2},
     {n:'dateRevisionBase', l:'Date de révision annuelle (si différente de la date d\'effet)', t:'date', v:b.dateRevisionBase, col:2}, {n:'revision', l:'Révision IRL prévue au bail', t:'check', v:b.revision!==false}, {n:'revisionAuto', l:'Préparer automatiquement la lettre de révision chaque année (le loyer change seulement quand vous notez l\'envoi)', t:'check', v:b.revisionAuto!==false},
     {n:'conditionsParticulieres', l:'Conditions particulières', t:'textarea', v:b.conditionsParticulieres},
+    ...((byId('biens',b.bienId)||{}).zoneTendue===true && b.type!=='mobilite'?[{t:'section', l:'Zone tendue : loyer du précédent locataire (mention du contrat)'}, {n:'sansLocatairePrecedent', l:'Pas de locataire dans les 18 mois précédant ce bail', t:'check', v:!!b.sansLocatairePrecedent}, {n:'dernierLoyer', l:'Dernier loyer HC du précédent locataire (€)', t:'number', v:b.dernierLoyer, col:3}, {n:'dernierLoyerDate', l:'Versé le', t:'date', v:b.dernierLoyerDate, col:3}, {n:'derniereRevisionPrec', l:'Sa dernière révision', t:'date', v:b.derniereRevisionPrec, col:3}]:[]),
     {n:'i', t:'info', l:'Pour changer le loyer en cours de bail : utilisez la révision IRL (Courriers) ou un avenant signé. Le loyer ne peut pas être augmenté autrement. Le dépôt de garantie ne peut pas être révisé.'}],'eb')}</form>`,
     actions:[{label:'Annuler'},{label:'Enregistrer', cls:'btn-teal', onClick:(c,bg)=>{ const v=formValues(bg);
       l.forEach((x,i)=>['civilite','prenom','nom','email','tel','adresseAvant','dateNaissance','lieuNaissance','employeur'].forEach(k=>x[k]=v[`l${i}_${k}`]));
@@ -346,7 +347,8 @@ function editBail(bailId){
       if(b.fin) b.fin.adresseNouvelle=v.adresseNouvelle;
       if(String(v.cj_nom||'').trim()) b.conjointLocataire={nom:v.cj_nom.trim(), lien:v.cj_lien, adresse:v.cj_adresse}; else delete b.conjointLocataire;
       if(irlManquant && v.irlTrim){ const z=irlZoneCp((byId('biens',b.bienId)||{}).cp); b.irl={trimestre:v.irlTrim, valeur:irlValeur(v.irlTrim, z), zone:z}; }
-      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','accordDemat','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]); b.revision=v.revision; b.revisionAuto=v.revisionAuto; if(b.aplTiersPayant && !aplAvant) b.aplDepuis=monthFirst(monthKey(todayISO())); if(!b.aplTiersPayant) delete b.aplDepuis;
+      ['jourPaiement','modePaiement','iban','aplTiersPayant','aplMontant','numAllocataire','accordDemat','dateSignature','lieuSignature','dateRevisionBase','conditionsParticulieres'].forEach(k=>b[k]=v[k]);
+      if('sansLocatairePrecedent' in v){ b.sansLocatairePrecedent=!!v.sansLocatairePrecedent; ['dernierLoyer','dernierLoyerDate','derniereRevisionPrec'].forEach(k=>b[k]=v.sansLocatairePrecedent?'':v[k]); } b.revision=v.revision; b.revisionAuto=v.revisionAuto; if(b.aplTiersPayant && !aplAvant) b.aplDepuis=monthFirst(monthKey(todayISO())); if(!b.aplTiersPayant) delete b.aplDepuis;
       if(b.statut==='brouillon'){ /* le brouillon peut encore tout changer : relancer l'assistant */ }
       upsert('baux',b); toast('Bail mis à jour.'); refresh(); }}]});
 }
